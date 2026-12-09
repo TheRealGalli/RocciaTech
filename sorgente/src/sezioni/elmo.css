@@ -132,55 +132,57 @@
   .s-elmo--quieto .s-elmo__passo{grid-template-columns:1fr}
 }
 
-/* ================= telefono: tre viste, una per schermata (ElmoTel in Elmo.tsx) =================
-   Variabili: --vv vista mostrata (0..1, per l'indicatore) · --f1 linea rossa · --fine riga finale · --c invito.
-   data-fase 1/2/3 = vista mostrata. I testi cambiano con una transizione (cambia solo la classe .attiva). */
+/* ================= telefono (ElmoTel in Elmo.tsx): solo scorrimento verticale =================
+   Variabili scritte da Elmo.tsx: --f1 linea rossa · --occhi segni sulle telecamere · --vv vista (0..1, barra dei passi)
+   --ind barra dei passi visibile · --fine riga finale; su ogni testo --e (entrata) e --u (uscita). data-fase 1/2/3 = vista.
+   Niente transizioni a tempo: ogni cosa è funzione dello scorrimento, uguale avanti e indietro.
+   Misure stabili: l'elmo dipende dalla larghezza (tetto in svh per gli schermi bassi); solo svh, mai vh/dvh. */
 @media (max-width:820px){
-  /* misure stabili: l'elmo dipende solo dalla larghezza (tetto in svh per schermi bassissimi); l'altezza dello schermo
-     sposta soltanto la composizione (--alto), e solo in svh, che non cambia quando la barra di Safari entra o esce */
   .s-elmo.s-elmo--tel{
-    --vv:0; --c:1;
-    --q:min(82vw, 440px, calc(100svh - 330px));
-    --alto:calc(51px + max(0px, 100svh - 680px) * .35);
-    --sotto:calc(var(--alto) + var(--q) * .94);
-    height:290vh
+    --vv:0; --occhi:0; --ind:0; --f1:0;
+    --q:min(96vw, 460px, calc(100svh - 356px));
+    --alto:calc(51px + max(0px, 100svh - 51px - var(--q) * .94 - 310px) * .5);
+    --sotto:calc(var(--alto) + var(--q) * .95);
+    height:440svh
   }
-  .s-elmo--tel .s-elmo__quadro{top:var(--alto); transform:none; touch-action:pan-y; -webkit-user-select:none; user-select:none;
-    -webkit-tap-highlight-color:transparent; cursor:grab}
-  .s-elmo--tel .s-elmo__piano img{-webkit-touch-callout:none}
+  .s-elmo--tel .s-elmo__soglia{position:absolute; left:0; top:0; width:1px; height:100svh; visibility:hidden; pointer-events:none}
+  .s-elmo--tel .s-elmo__quadro{top:var(--alto); transform:none; pointer-events:none}
+  .s-elmo--tel .s-elmo__foto--fronte{inset:0; clip-path:inset(0 99.6% 0 0)}
+  .s-elmo--tel .s-elmo__foto--aperto{clip-path:inset(0 0 99.6% 0)}
+  .s-elmo--tel .s-elmo__foto--retro{clip-path:inset(0 0 0 99.6%)}
 
-  .s-elmo--tel .s-elmo__invito{position:absolute; left:50%; bottom:1%; transform:translateX(-50%); padding:7px 12px;
-    border:1px solid var(--line2); border-radius:999px; background:rgba(6,5,5,.72); white-space:nowrap; pointer-events:none;
-    font:500 11px/1 var(--mono); letter-spacing:.2em; text-transform:uppercase; color:var(--ink2);
-    opacity:calc(.95 * var(--c)); transition:opacity .5s ease}
-  .s-elmo--tel .s-elmo__invito b{font-weight:500; color:var(--anima); display:inline-block; animation:s-elmo-dondola 1.6s ease-in-out infinite alternate}
-  .s-elmo--tel .s-elmo__invito b:last-child{animation-direction:alternate-reverse}
-  @keyframes s-elmo-dondola{from{transform:translateX(-3px)} to{transform:translateX(3px)}}
-  .s-elmo--usato .s-elmo__invito{opacity:0}
+  /* tre segni sulle telecamere della fronte: un anello che si stringe sul punto, uno dopo l'altro */
+  .s-elmo--tel .s-elmo__occhio{--o:clamp(0, calc(var(--occhi) * 2 - var(--i) * .5), 1);
+    position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; border-radius:50%; pointer-events:none;
+    border:1.5px solid var(--anima); opacity:var(--o); transform:scale(calc(2.4 - var(--o) * 1.4))}
+  .s-elmo--tel .s-elmo__occhio::after{content:''; position:absolute; left:50%; top:50%; width:3px; height:3px; margin:-1.5px; border-radius:50%; background:var(--anima)}
 
-  /* linguette: indicano la vista e la scelgono; la barra ambra segue la vista anche a metà passaggio */
-  .s-elmo--tel .s-elmo__linguette{position:absolute; z-index:3; left:var(--pad); right:var(--pad); top:calc(var(--sotto) + 6px);
-    display:grid; grid-template-columns:repeat(3,1fr); border-bottom:1px solid var(--line2)}
-  .s-elmo--tel .s-elmo__linguette button{appearance:none; border:0; background:none; margin:0; padding:0 0 2px; min-height:44px;
-    font:500 12px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--mute); text-align:left;
-    transition:color .35s ease; -webkit-tap-highlight-color:transparent; cursor:pointer}
-  .s-elmo--tel .s-elmo__linguette button b{font-weight:500; color:var(--line2); margin-right:4px; transition:color .35s ease}
-  .s-elmo--tel .s-elmo__linguette button.attiva{color:var(--ink)}
-  .s-elmo--tel .s-elmo__linguette button.attiva b{color:var(--anima)}
+  /* i passi: dicono dove si è; la barra ambra segue il passaggio */
+  .s-elmo--tel .s-elmo__passi{position:absolute; z-index:3; left:var(--pad); right:var(--pad); top:calc(var(--sotto) + 2px); padding:0 0 12px;
+    display:grid; grid-template-columns:repeat(3,1fr); border-bottom:1px solid var(--line2); opacity:var(--ind);
+    font:500 12px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--mute)}
+  .s-elmo--tel .s-elmo__passi b{font-weight:500; color:var(--line2); margin-right:4px}
+  .s-elmo--tel[data-fase="1"] .s-elmo__passi span[data-n="1"],
+  .s-elmo--tel[data-fase="2"] .s-elmo__passi span[data-n="2"],
+  .s-elmo--tel[data-fase="3"] .s-elmo__passi span[data-n="3"]{color:var(--ink)}
+  .s-elmo--tel[data-fase="1"] .s-elmo__passi span[data-n="1"] b,
+  .s-elmo--tel[data-fase="2"] .s-elmo__passi span[data-n="2"] b,
+  .s-elmo--tel[data-fase="3"] .s-elmo__passi span[data-n="3"] b{color:var(--anima)}
   .s-elmo--tel .s-elmo__indice{position:absolute; left:0; bottom:-1px; width:33.334%; height:2px; background:var(--anima);
-    transform:translateX(calc(var(--vv) * 200%)); box-shadow:0 0 10px color-mix(in srgb,var(--anima) 60%,transparent)}
+    transform:translateX(calc(var(--vv) * 200%))}
 
-  /* testi: uno per vista, nello stesso posto; il titolo si scopre da sinistra, il resto sale */
-  .s-elmo--tel .s-elmo__testi{position:absolute; z-index:2; left:var(--pad); right:var(--pad); top:calc(var(--sotto) + 64px);
-    transform:translateY(calc(var(--fine) * -28px))}   /* la riga che chiude si fa posto: i testi salgono appena */
-  .s-elmo--tel .s-elmo__vista{position:absolute; left:0; right:0; top:0; opacity:0; transform:translateY(14px);
-    transition:opacity .35s ease, transform .5s var(--ease); pointer-events:none}
-  .s-elmo--tel .s-elmo__vista.attiva{opacity:1; transform:none; transition-delay:.12s}
-  .s-elmo--tel .s-elmo__vista .eyebrow{font-size:11.5px}
+  /* testi: uno per vista, nello stesso posto; il titolo si scopre da sinistra, il resto sale; uscendo salgono appena */
+  .s-elmo--tel .s-elmo__testi{position:absolute; z-index:2; left:var(--pad); right:var(--pad); top:calc(var(--sotto) + 46px)}
+  .s-elmo--tel .s-elmo__vista{--e:0; --u:0; position:absolute; left:0; right:0; top:0; pointer-events:none;
+    opacity:calc(1 - var(--u)); transform:translateY(calc(var(--u) * -18px))}
+  .s-elmo--tel .s-elmo__vista .eyebrow{font-size:11.5px; opacity:var(--e)}
   .s-elmo--tel .s-elmo__h{margin:10px 0 0; font:400 clamp(38px,11.5vw,56px)/.92 var(--display); text-transform:uppercase; letter-spacing:.01em;
-    white-space:pre-line; clip-path:inset(-10% 100% -10% 0); transition:clip-path .6s var(--ease)}
-  .s-elmo--tel .s-elmo__vista.attiva .s-elmo__h{clip-path:inset(-10% 0 -10% 0); transition-delay:.15s}
-  .s-elmo--tel .s-elmo__p{margin:12px 0 0; max-width:34ch; font-size:17px; line-height:1.5; color:var(--ink2)}
+    white-space:pre-line; clip-path:inset(-10% calc((1 - var(--e)) * 100%) -10% 0)}
+  .s-elmo--tel .s-elmo__p{margin:12px 0 0; max-width:34ch; font-size:17px; line-height:1.5; color:var(--ink2);
+    opacity:clamp(0, calc(var(--e) * 2 - 1), 1); transform:translateY(calc((1 - var(--e)) * 14px))}
 
-  .s-elmo--tel .s-elmo__fine{bottom:calc(22px + env(safe-area-inset-bottom)); left:var(--pad); right:auto; text-align:left; font-size:24px}
+  /* la riga che chiude: l'elmo si è disfatto, resta lei al centro e porta alla sezione dopo */
+  .s-elmo--tel .s-elmo__fine{top:auto; bottom:calc(50svh - .5em); left:var(--pad); right:var(--pad); text-align:left; white-space:nowrap;
+    font-size:clamp(30px,9.4vw,46px)}
+  .s-elmo--tel .s-elmo__fine span{clip-path:inset(-10% calc((1 - var(--fine)) * 100%) -10% 0); transform:none}
 }

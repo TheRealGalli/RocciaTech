@@ -37,6 +37,10 @@ const PLACCHE = [
   { x: 0.655, y: 0.69, d: 1, n: 'motore · ginocchio' },
 ]
 
+/* Telefono (deciso al caricamento, come in App.tsx): niente indice laterale, legenda scritta sotto la vista smontata,
+   e la prima vista non è «già lì»: si compone in caratteri mentre la scena sale dal fondo dello schermo. */
+const TEL = matchMedia('(max-width: 820px)').matches
+
 const Intestazione = () => (
   <header className="vi-testa">
     <span className="eyebrow">Da ogni lato</span>
@@ -71,6 +75,12 @@ function Didascalia({ f }: { f: number }) {
       <h3 className="vi-nome vi-riga" style={{ '--i': 0 } as CSSProperties}><span>&gt; {v.titolo.toLowerCase()}</span></h3>
       {v.testo.map((r, i) => <p key={i} className="vi-testo vi-riga" style={{ '--i': i + 1 } as CSSProperties}><span>&gt; {r}</span></p>)}
       <p className="vi-riga vi-cursore" style={{ '--i': 3 } as CSSProperties} aria-hidden="true"><span>&gt; </span><i /></p>
+      {/* telefono: sulla figura stanno solo i numeri, i nomi delle placche si leggono qui */}
+      {TEL && (
+        <ul className="vi-legenda">
+          {PLACCHE.map((p, i) => <li key={p.n} style={{ '--i': i } as CSSProperties}><b>{due(i + 1)}</b>{p.n}</li>)}
+        </ul>
+      )}
     </div>
   )
 }
@@ -99,6 +109,7 @@ function creaScena(fig: HTMLElement, piano: HTMLCanvasElement, scia: HTMLCanvasE
   let W = 0, H = 0, ox = 0, oy = 0, Wf = 0, Hf = 0, col = 0, rig = 0, cw = 0, ch = 0, r0 = 0, r1 = 0
   let dprS = 1, dprP = 1, aw = 0, ah = 0, pronto = false, ultimo = -1, sciaVuota = true, chiavePiano = ''
   let caso = new Float32Array(0)
+  let ingresso = 1                                   // telefono: 0 = la scena sta entrando dal basso, 1 = profilo tutto composto
   const clip: Record<string, string> = {}
 
   const metti = (nome: string, v: string) => {         // scrive il clip-path solo se cambia
@@ -281,6 +292,27 @@ function creaScena(fig: HTMLElement, piano: HTMLCanvasElement, scia: HTMLCanvasE
   }
 
   // ------------------------------------------------------------------------------------------
+  // Ingresso (telefono): il profilo si compone dall'alto. Sopra il fronte c'è già la foto; sotto, per qualche riga,
+  // i suoi caratteri che si accendono (bianchi sul fronte, poi ambra, poi spenti).
+  const entrata = (f: number) => {
+    const P = camp.profilo; if (!P) return
+    const c = cs, d = dprS, n = r1 - r0 + 1, rf = r0 + f * n, CODA = 9
+    for (let r = Math.max(r0, Math.floor(rf)); r <= r1 && r < rf + CODA; r++) {
+      const u = (r - rf) / CODA, y = oy + r * ch
+      for (let q = 0, i = r * col; q < col; q++, i++) {
+        if (!P.g[i]) continue
+        if (u > 0.25 && caso[i] < u * 0.8) continue                 // la coda si dirada
+        segno(c, d, P.g[i], u < 0.12 ? 2 : 1, ox + q * cw, y, u < 0.12 ? 1 : (1 - u) * (0.4 + 0.6 * P.v[i]))
+      }
+    }
+    c.setTransform(d, 0, 0, d, 0, 0)
+    const y = Math.round(oy + rf * ch) + 0.5
+    c.globalAlpha = 0.6; c.strokeStyle = AMBRA; c.lineWidth = 1
+    c.beginPath(); c.moveTo(ox + Wf * 0.08, y); c.lineTo(ox + Wf * 0.92, y); c.stroke()
+    c.setTransform(1, 0, 0, 1, 0, 0)
+  }
+
+  // ------------------------------------------------------------------------------------------
   // 3 → 4: un'onda parte dalla sede del petto. Dentro il cerchio c'è già la foto smontata, fuori ancora quella aperta;
   // sul fronte i caratteri delle placche si accendono, e ogni placca raggiunta riceve un filo e il suo nome.
   const onda34 = (k: number, R: number) => {
@@ -330,7 +362,8 @@ function creaScena(fig: HTMLElement, piano: HTMLCanvasElement, scia: HTMLCanvasE
     const n = r1 - r0 + 1, riga = (f: number) => ((r0 + lim(f) * n) / rig) * 100   // fronte del passaggio 1, in % della foto
 
     // foto: profilo coperto dall'alto fino al fronte; schiena scoperta dall'alto fino al secondo fronte
-    metti('profilo', k1 <= 0 ? 'none' : k1 >= 0.5 ? 'inset(100% 0 0 0)' : `inset(${riga(k1 / 0.5).toFixed(2)}% 0 0 0)`)
+    const fe = ingresso >= 1 || k1 > 0 ? 1 : tratto(ingresso, 0.3, 0.97)
+    metti('profilo', k1 <= 0 ? (fe >= 1 ? 'none' : `inset(0 0 ${(100 - riga(fe)).toFixed(2)}% 0)`) : k1 >= 0.5 ? 'inset(100% 0 0 0)' : `inset(${riga(k1 / 0.5).toFixed(2)}% 0 0 0)`)
     // finito il passaggio 1 la schiena torna alla regola CSS del laser (che qui non si tocca)
     metti('retro', k1 >= 1 ? '' : k1 <= 0.5 ? 'inset(0 0 100% 0)' : `inset(0 0 ${(100 - riga((k1 - 0.5) / 0.5)).toFixed(2)}% 0)`)
     // onda: smontata dentro un cerchio che cresce dal petto, aperta fuori (poligono pari-dispari: rettangolo meno cerchio)
@@ -356,12 +389,13 @@ function creaScena(fig: HTMLElement, piano: HTMLCanvasElement, scia: HTMLCanvasE
     disegnaPiano(t, theta, fy, fx)
 
     // scia: si ridisegna solo se c'è qualcosa da mostrare (passaggio 1, onda, etichette)
-    const serve = (k1 > 0 && k1 < 1) || k3 > 0
+    const serve = (k1 > 0 && k1 < 1) || k3 > 0 || fe < 1
     if (!serve) {
       if (!sciaVuota) { cs.setTransform(1, 0, 0, 1, 0, 0); cs.clearRect(0, 0, scia.width, scia.height); sciaVuota = true }
       return
     }
     cs.setTransform(1, 0, 0, 1, 0, 0); cs.globalAlpha = 1; cs.clearRect(0, 0, scia.width, scia.height); sciaVuota = false
+    if (fe < 1) entrata(fe)
     if (k1 > 0 && k1 < 1) scia12(k1)
     if (k3 > 0) onda34(k3, R)
     cs.globalAlpha = 1
@@ -377,7 +411,9 @@ function creaScena(fig: HTMLElement, piano: HTMLCanvasElement, scia: HTMLCanvasE
   ro.observe(fig)
   document.fonts?.load(`500 12px ${MONO}`).then(() => { if (vivo && pronto) { faiAtlante(); chiavePiano = ''; if (ultimo >= 0) disegna(ultimo) } }, () => {})
 
-  return { disegna, carica, chiudi: () => { vivo = false; ro.disconnect() } }
+  const entra = (e: number) => { if (e === ingresso) return; ingresso = e; if (pronto) disegna(ultimo < 0 ? 0 : ultimo) }
+
+  return { disegna, entra, carica, chiudi: () => { vivo = false; ro.disconnect() } }
 }
 
 export default function Viste() {
@@ -408,6 +444,11 @@ export default function Viste() {
     if (f !== prima.current) { prima.current = f; setFase(f) }
   })
 
+  // Telefono: l'ingresso. La soglia è alta uno schermo e sta in cima alla sezione: il suo «passa» va da 0 (la cima
+  // della sezione tocca il fondo dello schermo) a 0,5 (la scena si ferma). In quel tratto il profilo si compone.
+  const soglia = useRef<HTMLDivElement>(null)
+  useAvanza(soglia, 'passa', TEL && !fermo ? t => scena.current?.entra(tratto(t, 0, 0.5)) : undefined)
+
   // Motore delle tele e precarico delle quattro immagini quando la sezione si avvicina.
   useEffect(() => {
     const el = ref.current, fig = figRef.current, p = pianoRef.current, sc = sciaRef.current
@@ -419,7 +460,10 @@ export default function Viste() {
       m.carica(); io.disconnect()
     }, { rootMargin: '150% 0px' })
     io.observe(el)
-    return () => { io.disconnect(); m.chiudi(); scena.current = null }
+    // telefono: la scena viene subito dopo l'apertura. Foto e griglie si preparano a pagina ferma, poco dopo l'arrivo,
+    // non al primo scorrimento (lì costerebbe un fotogramma lungo).
+    const presto = TEL ? window.setTimeout(() => { m.carica(); io.disconnect() }, 900) : 0
+    return () => { clearTimeout(presto); io.disconnect(); m.chiudi(); scena.current = null }
   }, [corta])
 
   // I punti dell'indicatore portano al punto della scena in cui quella vista è ferma.
@@ -449,7 +493,8 @@ export default function Viste() {
   )
 
   return (
-    <section ref={ref} className={`s-viste f-${fase}${corta ? ' is-corta' : ''}`} id="lati" aria-labelledby="viste-titolo">
+    <section ref={ref} className={`s-viste f-${fase}${corta ? ' is-corta' : ''}${TEL ? ' is-tel' : ''}`} id="lati" aria-labelledby="viste-titolo">
+      {TEL && <div className="vi-soglia" ref={soglia} aria-hidden="true" />}
       <div className="vi-palco">
         {/* il nome «Aperta» enorme e semitrasparente che scorre dietro la figura */}
         <div className="vi-fondo" aria-hidden="true"><span>{VISTE[2].titolo}</span></div>
@@ -480,7 +525,7 @@ export default function Viste() {
 
         <div className="vi-parole" aria-hidden="true"><Didascalia key={fase} f={fase} /></div>
 
-        <nav className="vi-indice" aria-label="Le quattro viste">
+        {!TEL && <nav className="vi-indice" aria-label="Le quattro viste">
           <span className="vi-binario" aria-hidden="true"><i /></span>
           {VISTE.map((v, i) => (
             <button key={v.nome} type="button" className="vi-punto" style={{ '--p': SOSTA[i] } as CSSProperties}
@@ -488,7 +533,7 @@ export default function Viste() {
               <i /><span>{v.titolo}</span>
             </button>
           ))}
-        </nav>
+        </nav>}
 
         {/* per chi usa un lettore di schermo: le quattro viste per intero */}
         <ul className="solo-lettori">

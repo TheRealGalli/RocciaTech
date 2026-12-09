@@ -103,23 +103,26 @@ export default function Strati() {
 }
 
 /* ---------- Telefono ----------
-   280vh. Schermata 1: sotto, la tuta. Schermata 2: una linea ambra verticale passa da sinistra a destra e sopra la tuta
-   compaiono le placche (attorno alla linea le foto diventano caratteri). Schermata 3: «Sembra ferro. È grafene.»,
-   poi lo zoom sul petto, le tre qualità e la sede esagonale.
-   Al dito (solo nella fascia della figura, il resto dello schermo scorre come sempre): trascinando di lato la linea si
-   sposta di quanto si sposta il dito, senza salti. Lasciata, resta dov'è; quando si riprende a scorrere torna a poco a
-   poco su quella dello scorrimento (in RIENTRO di avanzamento), così non salta mai.
+   Scena ferma guidata SOLO dallo scorrimento verticale (nessun gesto laterale).
+   0 · nasce   — mentre la sezione sale, la tuta si compone dal basso: una linea ambra sale dai piedi alla testa,
+                 sotto la linea la foto, attorno alla linea i caratteri.
+   1 · tuta    — «Sotto, una tuta.»
+   2 · placche — la linea ridiscende dalla testa ai piedi e sopra la tuta si posano le placche.
+   3 · grafene — «Sembra ferro. È grafene.», lo zoom sul petto, le tre qualità, la sede esagonale.
+   Tutto è funzione di pre (−1…0, la sezione sta salendo: lo legge una soglia alta uno schermo) e di t (useAvanza).
    Preparazione: a due schermi di distanza le foto si scaricano, si decodificano fuori dal filo principale
    (createImageBitmap), si campionano e la tela fa il suo primo disegno; quando la sezione entra è già tutto pronto. */
-const SB_TEL = 9                 // semi-fascia di dissolvenza, in % della larghezza del palco
+const SB_TEL = 7                 // semi-fascia di dissolvenza, in % dell'altezza del palco
 const MAX_CELLE_TEL = 2600
-const SCAN_TEL: [number, number] = [0.27, 0.55]   // la linea attraversa il palco in questo tratto di t
+const DPR_TEL = 1.25
+const NASCE_PRE = 0.9            // la tuta comincia a comporsi quando la sezione è salita di (1 − NASCE_PRE) schermi
+const NASCE_T = 0.055            // e finisce a questo t
+const SCAN_TEL: [number, number] = [0.27, 0.55]   // la linea ridiscende in questo tratto di t
 const PASSI_TEL: [number, number, number, number][] = [   // schermate: entra da, entra a, esce da, esce a
-  [-1, 0.06, 0.21, 0.26],
+  [0.02, 0.085, 0.21, 0.26],
   [0.27, 0.33, 0.52, 0.57],
   [0.57, 0.62, 2, 3],
 ]
-const RIENTRO = 0.07             // avanzamento di scorrimento in cui la linea lasciata dal dito torna su quella dello scorrimento
 const vicino = (fn: () => void, el: Element) => {   // chiama fn una volta, quando el è a due schermi di distanza
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); fn() } },
     { rootMargin: '200% 0px 200% 0px' })
@@ -129,32 +132,35 @@ const vicino = (fn: () => void, el: Element) => {   // chiama fn una volta, quan
 
 function StratiTel() {
   const ref = useRef<HTMLElement>(null)
+  const soglia = useRef<HTMLElement>(null)
   const palco = useRef<HTMLDivElement>(null)
-  const presa = useRef<HTMLDivElement>(null)
   const tela = useRef<HTMLCanvasElement>(null)
   const fotoTuta = useRef<HTMLImageElement>(null)
   const fotoArm = useRef<HTMLImageElement>(null)
   const passi = useRef<(HTMLDivElement | null)[]>([])
   const scritto = useRef<string[]>([])   // ultimo stato scritto su ogni schermata: si riscrive solo se cambia
-  /* linea: scr = dove la vuole lo scorrimento; x = dove sta adesso (in %); dito = il dito la tiene;
-     off = scarto lasciato dal dito rispetto allo scorrimento, che si consuma scorrendo (via = quanto si è scorso da tRel) */
-  const linea = useRef({ scr: -6, x: -6, t: 0, dito: false, off: 0, tRel: 0, via: 0, usato: false, pieno: 'tuta',
-    disegna: (_x: number) => {} })
+  /* linea: y = dove sta (in % dell'altezza del palco); stato = che cosa c'è sopra e sotto:
+     'nasce' sopra niente, sotto la tuta · 'tuta' solo la tuta · 'posa' sopra le placche, sotto la tuta · 'arm' solo l'armatura */
+  const linea = useRef({ pre: -1, t: 0, y: 999, stato: '', disegna: (_y: number, _posa: boolean) => {} })
 
-  const posa = (x: number) => {
-    const L = linea.current
-    if (Math.abs(x - L.x) < 0.05) return
-    L.x = x
-    const el = ref.current
+  const aggiorna = () => {
+    const L = linea.current, el = ref.current
     if (!el) return
-    el.style.setProperty('--sx', x.toFixed(2))
-    // a linea tutta di lato una sola foto è visibile: l'altra si nasconde e la maschera si toglie (niente maschere da ridipingere
-    // durante lo zoom e la linea sulla sede)
-    const pieno = x <= -6 ? 'tuta' : x >= 106 ? 'arm' : ''
-    if (pieno !== L.pieno) { L.pieno = pieno; if (pieno) el.dataset.pieno = pieno; else delete el.dataset.pieno }
-    L.disegna(x)
+    const t = L.t
+    const na = t > 0 ? 0.75 + 0.25 * tratto(t, 0, NASCE_T) : 0.75 * lim((L.pre + NASCE_PRE) / NASCE_PRE)
+    const sc = tratto(t, SCAN_TEL[0], SCAN_TEL[1])
+    const stato = na < 1 ? 'nasce' : sc <= 0 ? 'tuta' : sc < 1 ? 'posa' : 'arm'
+    const y = stato === 'nasce' ? 108 - na * 116 : stato === 'posa' ? -8 + sc * 116 : stato === 'tuta' ? -8 : 108
+    if (stato === L.stato && Math.abs(y - L.y) < 0.05) return
+    L.y = y
+    el.style.setProperty('--sy', y.toFixed(2))
+    // a linea ferma fuori dal palco una sola foto è visibile: l'altra si nasconde e la maschera si toglie
+    if (stato !== L.stato) { L.stato = stato; el.dataset.pieno = stato }
+    L.disegna(y, stato === 'posa')
   }
 
+  // la soglia è alta uno schermo e sta in cima alla sezione: 'passa' dà 0…0,5 mentre la sezione sale fino a fermarsi
+  useAvanza(soglia, 'passa', tp => { const L = linea.current; L.pre = lim(tp * 2) - 1; if (L.t <= 0) aggiorna() })
   useAvanza(ref, 'scena', (t, el) => {
     const s = el.style
     passi.current.forEach((n, k) => {
@@ -171,18 +177,9 @@ function StratiTel() {
     s.setProperty('--gr', dolce(tratto(t, 0.66, 0.72)).toFixed(3))   // «È grafene.» si accende
     s.setProperty('--zz', dolce(tratto(t, 0.74, 0.86)).toFixed(4))   // zoom sul petto
     s.setProperty('--ln', tratto(t, 0.84, 0.97).toFixed(4))          // linea sulla sede
-    s.setProperty('--inv', (tratto(t, 0.6, 0.64)).toFixed(3))        // invito a trascinare, ad armatura intera
     const L = linea.current
-    L.t = t
-    L.scr = -6 + tratto(t, SCAN_TEL[0], SCAN_TEL[1]) * 112
-    if (L.dito) return
-    if (L.off) {
-      // lo scarto lasciato dal dito si consuma con lo scorrimento (avanti o indietro, mai all'indietro nel tempo)
-      L.via = Math.max(L.via, Math.abs(t - L.tRel))
-      const k = 1 - dolce(lim(L.via / RIENTRO))
-      if (k <= 0) L.off = 0
-      posa(L.scr + L.off * k)
-    } else posa(L.scr)
+    L.t = t; if (t > 0) L.pre = 0
+    aggiorna()
   })
 
   /* tela: solo la fascia attorno alla linea; si ridisegna solo quando la linea si sposta */
@@ -192,7 +189,9 @@ function StratiTel() {
     const prova = document.createElement('canvas'), px = prova.getContext('2d', { willReadFrequently: true })!
     let col = 0, rig = 0, cw = 0, ch = 0, W = 0, H = 0, dpr = 1
     let luceT = new Float32Array(0), luceA = new Float32Array(0)
-    let fatto = -999, misurato = '', vivo = true
+    let fatto = '', misurato = '', vivo = true
+    let sporco: [number, number] | null = null     // fascia disegnata l'ultima volta: si pulisce solo quella
+    let sfuma: CanvasGradient | null = null        // la sfumatura della linea si prepara una volta per misura
     let fonti: CanvasImageSource[] | null = null   // le due foto già decodificate (ImageBitmap, o le img se non si può)
 
     const campiona = (im: CanvasImageSource, arm: boolean) => {
@@ -219,11 +218,13 @@ function StratiTel() {
       const chiave = lw + 'x' + lh
       if (chiave === misurato) return
       misurato = chiave
-      dpr = Math.min(devicePixelRatio || 1, 1.5)
+      dpr = Math.min(devicePixelRatio || 1, DPR_TEL)
       W = Math.round(lw * dpr); H = Math.round(lh * dpr); c.width = W; c.height = H
       const py = Math.max(10, Math.sqrt(lw * lh * 9 / (7 * MAX_CELLE_TEL)))
       rig = Math.max(1, Math.floor(lh / py)); col = Math.max(1, Math.floor(lw / (py * 7 / 9)))
       cw = W / col; ch = H / rig
+      sfuma = cx.createLinearGradient(0, 0, W, 0)
+      sfuma.addColorStop(0.08, 'rgba(242,140,40,0)'); sfuma.addColorStop(0.3, AMBRA); sfuma.addColorStop(0.7, AMBRA); sfuma.addColorStop(0.92, 'rgba(242,140,40,0)')
       try { luceT = campiona(fonti[0], false); luceA = campiona(fonti[1], true) }
       catch { col = 0; return }
       ridisegna()
@@ -232,116 +233,97 @@ function StratiTel() {
       if (!col) return
       cx.font = `500 ${ch.toFixed(2)}px "JetBrains Mono",ui-monospace,monospace`
       cx.textAlign = 'center'; cx.textBaseline = 'middle'
-      fatto = -999; disegna(linea.current.x)
+      fatto = ''; sporco = null; cx.clearRect(0, 0, W, H)
+      disegna(linea.current.y, linea.current.stato === 'posa')
     }
 
-    const disegna = (x: number) => {
-      if (!col || x === fatto) return
-      fatto = x
-      cx.clearRect(0, 0, W, H)
-      if (x <= -SB_TEL || x >= 100 + SB_TEL) return
-      const lc = x / 100 * col, R = SB_TEL / 100 * col * 1.2
-      const q0 = Math.max(0, Math.floor(lc - R - 3)), q1 = Math.min(col - 1, Math.ceil(lc + R + 3))
-      const passo = Math.floor(x * 1.4), N = RAMPA.length - 1
-      let stile = '', a = -1, b = -1
-      for (let r = 0; r < rig; r++) {
-        // il confine non è mai dritto: ogni riga ha il suo scarto, che ondeggia mentre la linea si sposta
-        const j = 1.1 * Math.sin(r * 0.5 + x * 0.09) + 0.8 * Math.sin(r * 1.31 - x * 0.14) + ((Math.imul(r, 2654435761) >>> 0) % 100) / 80 - 0.6
-        for (let q = q0; q <= q1; q++) {
-          const d = q + 0.5 - lc + j, ad = Math.abs(d)
+    /* y = linea in % dell'altezza; posa = sopra la linea ci sono le placche (altrimenti niente: la tuta sta nascendo).
+       Chi si compone è ambra, chi si disfa è chiaro. */
+    const disegna = (y: number, posa: boolean) => {
+      if (!col) return
+      const chiave = y.toFixed(2) + (posa ? 'p' : 'n')
+      if (chiave === fatto) return
+      fatto = chiave
+      if (sporco) { cx.clearRect(0, sporco[0], W, sporco[1] - sporco[0]); sporco = null }
+      if (y <= -SB_TEL || y >= 100 + SB_TEL) return
+      const lr = y / 100 * rig, R = SB_TEL / 100 * rig * 1.35
+      const r0 = Math.max(0, Math.floor(lr - R - 4)), r1 = Math.min(rig - 1, Math.ceil(lr + R + 4))
+      if (r0 > r1) return
+      sporco = [Math.max(0, Math.floor(r0 * ch) - 8 * dpr), Math.min(H, Math.ceil((r1 + 1) * ch) + 8 * dpr)]
+      const passo = Math.floor(y * 1.4), N = RAMPA.length - 1
+      const sopraCol = AMBRA, sottoCol = posa ? OSSO : AMBRA
+      let stile = ''
+      for (let q = 0; q < col; q++) {
+        // il confine non è mai dritto: ogni colonna ha il suo scarto, che ondeggia mentre la linea si sposta
+        const j = 1.1 * Math.sin(q * 0.55 + y * 0.09) + 0.8 * Math.sin(q * 1.37 - y * 0.14) + ((Math.imul(q, 2654435761) >>> 0) % 100) / 80 - 0.6
+        for (let r = r0; r <= r1; r++) {
+          const d = r + 0.5 - lr + j, ad = Math.abs(d)
           if (ad > R) continue
-          const arm = d < 0, i = r * col + q, lu = arm ? luceA[i] : luceT[i]
+          const sopra = d < 0
+          if (sopra && !posa) continue
+          const i = r * col + q, lu = sopra ? luceA[i] : luceT[i]
           if (lu < 0) continue
-          if (a < 0) a = r
-          b = r
           let w = 1 - ad / R; w = w * w * (3 - 2 * w)
           let k = 1 + Math.round(lu * (N - 1))
           if (((Math.imul(i, 2654435761) ^ Math.imul(passo, 40503)) >>> 0) % 7 === 0) k = 1 + ((i + passo * 7) % N)
-          const f = ad < 1 ? BRACE : arm ? AMBRA : OSSO
+          const f = ad < 1 ? BRACE : sopra ? sopraCol : sottoCol
           if (f !== stile) { cx.fillStyle = f; stile = f }
           cx.globalAlpha = ad < 1 ? 0.95 : w * (0.3 + 0.7 * lu)
           cx.fillText(RAMPA[k], (q + 0.5) * cw, (r + 0.5) * ch)
         }
       }
-      // la linea ambra verticale, solo dove c'è la figura, con le punte che sfumano
-      if (a >= 0) {
-        const X = x / 100 * W, y0 = a * ch - ch * 3, y1 = (b + 1) * ch + ch * 3
-        const g = cx.createLinearGradient(0, y0, 0, y1)
-        g.addColorStop(0, 'rgba(242,140,40,0)'); g.addColorStop(0.12, AMBRA); g.addColorStop(0.88, AMBRA); g.addColorStop(1, 'rgba(242,140,40,0)')
-        cx.strokeStyle = g; cx.beginPath(); cx.moveTo(X, y0); cx.lineTo(X, y1)
+      // la linea ambra orizzontale, larga quanto la figura, con le punte che sfumano
+      if (sfuma && y > 0 && y < 100) {
+        const Y = y / 100 * H
+        cx.strokeStyle = sfuma; cx.beginPath(); cx.moveTo(0, Y); cx.lineTo(W, Y)
         cx.globalAlpha = 0.25; cx.lineWidth = 8 * dpr; cx.stroke()
         cx.globalAlpha = 1; cx.lineWidth = 1.5 * dpr; cx.stroke()
       }
       cx.globalAlpha = 1
     }
 
-    // a due schermi di distanza: scarica e decodifica le due foto, poi campiona e fa il primo disegno
+    /* preparazione, a piccoli passi e nei momenti di quiete: appena la pagina è carica (o, se si arriva prima, a due
+       schermi di distanza) le due foto si scaricano e si riducono fuori dal filo principale (createImageBitmap, 216×288:
+       alla griglia basta), poi si campionano e la tela fa il primo disegno. Nessun lavoro lungo mentre si scorre. */
+    const quiete = () => new Promise<void>(ok => {
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(() => ok(), { timeout: 500 }); else setTimeout(ok, 80)
+    })
     const carica = (im: HTMLImageElement) => im.complete && im.naturalWidth ? Promise.resolve()
       : new Promise<void>((ok, no) => { im.addEventListener('load', () => ok(), { once: true }); im.addEventListener('error', no, { once: true }) })
+    let avviato = false
     const prepara = async () => {
+      if (avviato) return
+      avviato = true
       for (const im of [it, ia]) im.loading = 'eager'
       try { await Promise.all([carica(it), carica(ia)]) } catch { return }
-      const bm: CanvasImageSource[] = await Promise.all([it, ia].map(im =>
-        typeof createImageBitmap === 'function' ? createImageBitmap(im).catch(() => im) : Promise.resolve(im)))
+      const bm: CanvasImageSource[] = []
+      for (const im of [it, ia]) {
+        await quiete()
+        bm.push(typeof createImageBitmap === 'function'
+          ? await createImageBitmap(im, { resizeWidth: 216, resizeHeight: 288, resizeQuality: 'high' }).catch(() => im) : im)
+      }
+      if (!vivo) { bm.forEach(b => { if ('close' in b) b.close() }); return }
+      await it.decode?.().catch(() => {}); await quiete()            // anche le img sullo schermo, prima che servano
+      await ia.decode?.().catch(() => {}); await quiete()
       if (!vivo) { bm.forEach(b => { if ('close' in b) b.close() }); return }
       fonti = bm
-      it.decode?.().catch(() => {}); ia.decode?.().catch(() => {})   // anche le img sullo schermo, prima che servano
       misura()
     }
+    const dopoCarico = () => { attesa = window.setTimeout(prepara, 2600) }
+    let attesa = 0
+    if (document.readyState === 'complete') dopoCarico(); else addEventListener('load', dopoCarico, { once: true })
 
     linea.current.disegna = disegna
     const ro = new ResizeObserver(misura)
     ro.observe(pal)
     const via = vicino(prepara, sez)
     document.fonts?.load('500 12px "JetBrains Mono"').then(() => { if (vivo) ridisegna() }, () => {})
+    aggiorna()
     return () => {
       vivo = false
-      ro.disconnect(); via()
+      ro.disconnect(); via(); clearTimeout(attesa); removeEventListener('load', dopoCarico)
       fonti?.forEach(b => { if ('close' in b) b.close() })
       linea.current.disegna = () => {}
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  /* il dito: solo gesti orizzontali, solo nella fascia della figura (touch-action: pan-y lascia lo scorrimento verticale
-     al browser; se il gesto parte in verticale non lo si prende mai). La linea si sposta di quanto si sposta il dito. */
-  useEffect(() => {
-    const zona = presa.current, pal = palco.current
-    if (!zona || !pal) return
-    const L = linea.current
-    let id = -1, x0 = 0, y0 = 0, xa = 0, largo = 1, preso = false
-    const giu = (e: PointerEvent) => {
-      if (id !== -1 || !e.isPrimary) return
-      id = e.pointerId; x0 = e.clientX; y0 = e.clientY; preso = false
-    }
-    const muovi = (e: PointerEvent) => {
-      if (e.pointerId !== id) return
-      if (!preso) {
-        const dx = Math.abs(e.clientX - x0), dy = Math.abs(e.clientY - y0)
-        if (dy > dx && dy > 8) { id = -1; return }       // è uno scorrimento: lo lascio
-        if (dx < 6) return
-        preso = true; L.dito = true
-        xa = L.x; x0 = e.clientX                         // si parte da dove sta la linea: nessun salto
-        largo = pal.getBoundingClientRect().width || 1
-        try { zona.setPointerCapture(id) } catch { /* va bene anche senza */ }
-        if (!L.usato) { L.usato = true; ref.current?.setAttribute('data-usato', '') }
-      }
-      posa(lim(xa + (e.clientX - x0) / largo * 100, -6, 106))
-    }
-    const su = (e: PointerEvent) => {
-      if (e.pointerId !== id) return
-      id = -1
-      if (!preso) return
-      preso = false; L.dito = false
-      L.off = L.x - L.scr; L.tRel = L.t; L.via = 0
-    }
-    zona.addEventListener('pointerdown', giu)
-    zona.addEventListener('pointermove', muovi)
-    zona.addEventListener('pointerup', su)
-    zona.addEventListener('pointercancel', su)
-    return () => {
-      zona.removeEventListener('pointerdown', giu); zona.removeEventListener('pointermove', muovi)
-      zona.removeEventListener('pointerup', su); zona.removeEventListener('pointercancel', su)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -349,7 +331,8 @@ function StratiTel() {
   const altTuta = 'La tuta nera in fibra di grafene, a trama esagonale, su un manichino'
   const altArm = "L'armatura completa sopra la tuta: elmo, placche, mantello rosso e la sede esagonale al centro del petto"
   return (
-    <section ref={ref} className="s-strati is-tel" id="strati" data-pieno="tuta">
+    <section ref={ref} className="s-strati is-tel" id="strati" data-pieno="nasce">
+      <i className="stt-soglia" ref={soglia} aria-hidden="true" />
       <div className="st-scena stt-scena">
         <Trama />
         <div className="stt-parola" aria-hidden="true"><span>Grafene</span></div>
@@ -367,8 +350,6 @@ function StratiTel() {
           <canvas ref={tela} className="st-tela" aria-hidden="true" />
         </div>
 
-        <div className="stt-presa" ref={presa} aria-hidden="true" />
-        <p className="stt-invito" aria-hidden="true"><i>←</i> Trascina <i>→</i></p>
         <div className="stt-ombra" aria-hidden="true" />
 
         <div className="stt-testi">

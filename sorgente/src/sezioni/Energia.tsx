@@ -22,6 +22,10 @@ const BATTERIE: [number, number, number, number][] = [[345, 241, 67, 128], [458,
 // voci delle batterie (componente comune Voce): nascono coi riquadri, spariscono prima della frase finale
 const VITA_B = (i: number): Vita => [0.53 + i * 0.03, 0.61 + i * 0.03, 0.71 + i * 0.015, 0.77 + i * 0.015]
 
+// telefono (stessa condizione del CSS): la frase finale aspetta che il testo della schiena sia uscito del tutto
+const TEL = typeof matchMedia !== 'undefined' && matchMedia('(max-width:819px), (pointer:coarse) and (max-width:1024px)').matches
+const Z: [number, number] = TEL ? [0.785, 0.86] : [0.74, 0.82]
+
 const SPUNTE = ['Un modulo nel petto', 'Due batterie sulla schiena', 'Si sostituiscono senza attrezzi']
 const PAROLE = ['camminare,', 'colpire,', 'vedere.']
 
@@ -58,7 +62,7 @@ export default function Energia() {
     s.setProperty('--x', dolce(tratto(t, 0.36, 0.54)).toFixed(4))        // busto su, schiena dentro
     s.setProperty('--o2', (tratto(t, 0.47, 0.55) * (1 - tratto(t, 0.72, 0.78))).toFixed(4)) // testo del tempo 2
     s.setProperty('--r', tratto(t, 0.52, 0.6).toFixed(4))                // riquadri sulle batterie
-    s.setProperty('--z', dolce(tratto(t, 0.74, 0.82)).toFixed(4))        // frase finale
+    s.setProperty('--z', dolce(tratto(t, Z[0], Z[1])).toFixed(4))        // frase finale
 
     // soglie discrete → classi
     const accendi = (sel: string, soglie: (i: number) => number, classe: string) =>

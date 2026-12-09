@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties, RefObject } from 'react'
+import { useEffect, useRef } from 'react'
+import type { CSSProperties } from 'react'
 import { useAvanza, tratto, dolce, lim, fermo, img } from '../roccia'
 import Ascii from '../Ascii'
 import Voce, { type Vita } from '../Voce'
@@ -141,7 +141,7 @@ function disegna(cx: CanvasRenderingContext2D, g: Griglia, da: number, a: number
   cx.globalAlpha = 1
 }
 
-/* Telefono (deciso al caricamento, come in App.tsx): regia più corta e una vista per schermata, con il dito. */
+/* Telefono (deciso al caricamento, come in App.tsx): regia sua, guidata solo dallo scorrimento verticale. */
 const TEL = matchMedia('(max-width: 820px)').matches
 
 export default function Elmo() {
@@ -393,66 +393,82 @@ function ElmoFermo() {
   )
 }
 
-/* Avanzamento stabile della scena ferma. useAvanza dà t calcolato su innerHeight, che su Safari cambia quando la barra
-   degli indirizzi entra o esce (t farebbe un salto). Qui t si riporta all'altezza della scena (100svh), che non cambia:
-   s = t·(alto − innerHeight) è lo scorrimento dentro la sezione, e t stabile = s / (alto − H).
-   Le misure si leggono solo quando qualcosa cambia davvero misura (ResizeObserver, resize), mai nel giro di useAvanza:
-   così lì non si forza nessun layout. Con la barra nascosta l'ultimo tratto (innerHeight − H) non arriva: le linee
-   del tempo finiscono prima del 0,92. */
-function useMisure(sez: RefObject<HTMLElement | null>, scena: RefObject<HTMLElement | null>) {
-  const m = useRef({ cima: 0, alto: 1, H: 1, IH: 1 })
-  useEffect(() => {
-    const s = sez.current, sc = scena.current; if (!s || !sc) return
-    const leggi = () => {
-      const x = m.current
-      x.cima = s.getBoundingClientRect().top + scrollY; x.alto = s.offsetHeight; x.H = sc.clientHeight || innerHeight; x.IH = innerHeight
-    }
-    leggi()
-    const ro = new ResizeObserver(leggi); ro.observe(s); ro.observe(sc); if (s.parentElement) ro.observe(s.parentElement)
-    addEventListener('resize', leggi)
-    return () => { ro.disconnect(); removeEventListener('resize', leggi) }
-  }, [sez, scena])
-  return (tr: number) => {
-    const x = m.current
-    if (tr <= 0) return 0
-    if (tr >= 1) return Math.min(Math.max((scrollY - x.cima) / Math.max(x.alto - x.H, 1), 0), 1)   // una volta sola, al bordo
-    return Math.min(tr * Math.max(x.alto - x.IH, 1) / Math.max(x.alto - x.H, 1), 1)
-  }
-}
-
 /* ================= telefono =================
-   Tre viste, una idea per schermata: fronte (visiera chiusa) → aperto (visiera alzata) → nuca.
-   I passaggi sono gli stessi della versione larga (la foto si disfa in caratteri e si ricompone), ma qui sono guidati
-   da un solo numero v (0 fronte, 1 aperto, 2 nuca): lo scorrimento lo porta da 0 a 2; il dito può prenderlo in mano.
-   Al dito: trascinando di lato sull'elmo la vista segue il dito (un disegno per fotogramma) e al rilascio si aggancia
-   morbida alla vista più vicina, tenendo conto della spinta; un tocco passa alla vista dopo; le linguette portano a una
-   vista precisa. Lo scorrimento verticale resta del browser (touch-action: pan-y).
-   Ripresa dello scorrimento senza salti: se il dito ha portato l'elmo avanti, l'elmo aspetta che lo scorrimento lo
-   raggiunga; se lo ha riportato indietro, l'elmo lo rincorre alla stessa andatura dello scorrimento. Mai un balzo.
-   Misure stabili: l'elmo dipende solo dalla larghezza (tetto in svh per schermi bassissimi) e l'avanzamento si calcola
-   sull'altezza della scena (100svh), non su innerHeight: la barra di Safari che entra o esce non cambia nulla.
-   I testi seguono la vista mostrata (cambiano solo quando cambia la vista: niente setState a ogni fotogramma). */
+   Una scena ferma, guidata SOLO dallo scorrimento verticale (nessun gesto laterale, nessun tasto):
+   0 · arrivo — mentre la sezione sale, l'elmo entra da destra come scia di caratteri: i caratteri corrono, frenano,
+                si mettono a registro da sinistra verso destra e dietro di loro si scopre la foto; la linea rossa si accende.
+   1 · fronte — titolo e tre segni sulle telecamere.
+   2 · aperto — la visiera si alza (la foto si disfa in caratteri dal basso, la scia sale, si ricompone l'elmo aperto).
+   3 · nuca   — cambio di lato (da destra).
+   4 · uscita — l'elmo si disfa verso l'alto e resta la riga che porta alla sezione dopo.
+   Tutto è funzione di due numeri: pre (−1…0: la sezione sta salendo, letto da una soglia alta uno schermo) e t (0…1,
+   useAvanza). Stesso t, stesso disegno: avanti e indietro è identico. Testi legati allo scorrimento (variabili --e/--u),
+   nessuna transizione a tempo, nessun setState. Misure solo in svh e larghezza. Tela a densità ≤ 1,25, celle da 7px. */
 const VISTE_TEL = [
   { tab: 'Fronte', k: 'Elmo · visiera chiusa', h: 'Chiuso,\nnon ha finestre.', p: 'Visiera scura, una linea rossa. Tre telecamere sulla fronte guardano fuori; dentro, il King vede tutto.' },
   { tab: 'Aperto', k: 'Elmo · visiera alzata', h: 'Uno schermo\nper occhio.', p: 'Sotto la visiera, due schermi e un microfono. La voce gira dentro l’elmo: ascolta e risponde.' },
   { tab: 'Nuca', k: 'Elmo · dietro', h: 'Nessun\nangolo cieco.', p: 'Micro telecamere guardano dietro e ai lati: visione a 360 gradi. Connesso alla rete, ma decide da solo.' },
 ] as const
-const VT = { apre: [0.24, 0.38] as const, gira: [0.58, 0.72] as const, fine: [0.84, 0.91] as const }
+const VT = {
+  arrivo: 0.085,                                   // l'arrivo finisce qui (comincia prima, mentre la sezione sale)
+  apre: [0.27, 0.41] as const, gira: [0.57, 0.71] as const, esce: [0.855, 0.955] as const, fine: [0.875, 0.945] as const,
+  // testi: entra da, entra a, esce da, esce a
+  testi: [[0.045, 0.105, 0.235, 0.275], [0.325, 0.39, 0.535, 0.575], [0.625, 0.69, 0.815, 0.855]] as const,
+  occhi: [0.1, 0.18, 0.235, 0.265] as const,
+}
+const PRE0 = 0.62                                   // l'arrivo comincia quando la sezione è salita di (1 − PRE0) schermi
+const DPR_TEL = 1.25
 const vistaDi = (v: number) => (v < 0.5 ? 0 : v < 1.5 ? 1 : 2)
-const RINCORSA = 9                                   // viste per unità di t: quanto in fretta l'elmo torna allo scorrimento
-const esce = (x: number) => 1 - (1 - x) * (1 - x) * (1 - x)   // aggancio: parte subito, arriva piano
+// arrivo: ogni cella parte da destra e frena; a registro prima le colonne di sinistra
+const A_PASSO = 1.25, A_COL = 0.45, A_JIT = 2.2, A_VITA = 0.5, A_SPEGNE = 0.16
+const A_MAX = A_VITA + A_COL + A_JIT * RITARDO      // oltre questo valore tutte le celle sono a registro
+/** frazione di larghezza (da sinistra) già a registro durante l'arrivo: lì la foto è scoperta */
+const registro = (p: number) => (p >= 1 ? 1 : lim((p * A_PASSO - A_VITA - A_JIT * RITARDO) / A_COL))
+
+function arriva(cx: CanvasRenderingContext2D, g: Griglia, p: number, colore: string) {
+  const l = g.luce[0]; if (!l) return
+  const corsa = 0.95 * g.S, apre = 0.16 * g.S, P = p * A_PASSO
+  for (let r = 0; r < g.rig; r++) {
+    const y0 = g.o + (r + 0.5) * g.ch, vy = (r + 0.5) / g.rig - 0.5
+    for (let c = 0; c < g.col; c++) {
+      const i = r * g.col + c, val = l[i]
+      if (val < 0) continue
+      const x = (P - A_COL * (c + 0.5) / g.col - A_JIT * g.jit[i]) / A_VITA
+      if (x <= 0) continue
+      const x0 = g.o + (c + 0.5) * g.cw
+      if (x >= 1) {
+        // a registro: resta un attimo acceso sopra la foto (bianco), poi si spegne
+        const f = 1 - (x - 1) * A_VITA / A_SPEGNE
+        if (f <= 0) continue
+        cx.fillStyle = f > 0.55 ? '#fff' : colore
+        cx.globalAlpha = f * (0.3 + 0.6 * val)
+        cx.fillText(RAMPA[1 + Math.round(val * (RAMPA.length - 2))], x0, y0)
+        continue
+      }
+      const m = (1 - x) * (1 - x), d = corsa * g.vel[i] * m, y = y0 + vy * apre * m
+      const a = Math.min(1, x * 3) * (0.3 + 0.7 * val)
+      cx.fillStyle = colore
+      cx.globalAlpha = a
+      cx.fillText(x < 0.62 ? (val > 0.5 ? '=' : '-') : RAMPA[1 + Math.round(val * (RAMPA.length - 2))], x0 + d, y)
+      if (x < 0.8) {                                   // la scia: due segni più tenui dietro ogni carattere in corsa
+        cx.globalAlpha = a * 0.42; cx.fillText('-', x0 + d * 1.16 + g.cw, y)
+        cx.globalAlpha = a * 0.2; cx.fillText('-', x0 + d * 1.34 + g.cw * 2, y)
+      }
+    }
+  }
+  cx.globalAlpha = 1
+}
 
 function ElmoTel() {
   const sez = useRef<HTMLElement>(null)
-  const scena = useRef<HTMLDivElement>(null)
+  const soglia = useRef<HTMLElement>(null)
   const quadro = useRef<HTMLDivElement>(null)
   const imF = useRef<HTMLImageElement>(null), imA = useRef<HTMLImageElement>(null), imR = useRef<HTMLImageElement>(null)
   const tela = useRef<HTMLCanvasElement>(null)
-  const [vista, setVista] = useState(0)
+  const testi = useRef<(HTMLDivElement | null)[]>([])
   const M = useRef({
-    t: -1, vs: 0, v: -1, griglia: null as Griglia | null, colore: '#F28C28', disegnato: '', tagli: new Map<HTMLElement, string>(),
-    corsa: null as null | { da: number; a: number; t0: number; dur: number }, raf: 0, vista: 0,
-    trascina: false, voluta: 0, rafDito: 0,
+    pre: -1, t: 0, griglia: null as Griglia | null, colore: '#F28C28', disegnato: '*', vista: 0,
+    tagli: new Map<HTMLElement, string>(), scritto: new Map<string, string>(),
   })
 
   const taglia = (el: HTMLElement | null, cp: string) => {
@@ -460,83 +476,67 @@ function ElmoTel() {
     const m = M.current.tagli
     if (m.get(el) !== cp) { m.set(el, cp); el.style.clipPath = cp }
   }
-  const pc = (x: number) => (lim(x) * 100).toFixed(2) + '%'
-
-  const ridisegna = (pA: number, pB: number, forza = false) => {
-    const m = M.current, c = tela.current, g = m.griglia
-    if (!c || !g) return
-    const chiave = pA > 0 && pA < 1 ? 'A' + pA.toFixed(4) : pB > 0 && pB < 1 ? 'B' + pB.toFixed(4) : ''
-    if (!forza && chiave === m.disegnato) return
-    m.disegnato = chiave
-    const cx = c.getContext('2d'); if (!cx) return
-    cx.clearRect(0, 0, c.width, c.height)
-    if (chiave[0] === 'A') disegna(cx, g, 0, 1, pA, true, m.colore)
-    else if (chiave[0] === 'B') disegna(cx, g, 1, 2, pB, false, m.colore)
+  // variabile CSS scritta solo quando cambia
+  const metti = (el: HTMLElement, nome: string, val: number, chi = '') => {
+    const s = val.toFixed(3), m = M.current.scritto, k = chi + nome
+    if (m.get(k) !== s) { m.set(k, s); el.style.setProperty(nome, s) }
   }
+  const pc = (x: number) => (lim(x, 0, 0.996) * 100).toFixed(2) + '%'   // mai del tutto tagliata: resta dipinta
 
-  // mostra la vista v (0..2): tagli delle foto, linea rossa, tela, testi. Tutte le foto stanno nel piano (6%…94% del quadro).
-  const mostra = (v: number, forza = false) => {
-    const m = M.current, el = sez.current
-    if (!el || (!forza && Math.abs(v - m.v) < 0.0005)) return
-    m.v = v
-    const pA = lim(v), pB = lim(v - 1)
+  const aggiorna = (forza = false) => {
+    const m = M.current, el = sez.current; if (!el) return
+    const t = m.t
+    // arrivo: 0…0,55 mentre la sezione sale, il resto nei primi passi a scena ferma
+    const en = t > 0 ? 0.55 + 0.45 * tratto(t, 0, VT.arrivo) : 0.55 * lim((m.pre + PRE0) / PRE0)
+    const pA = tratto(t, ...VT.apre), pB = tratto(t, ...VT.gira), pX = tratto(t, ...VT.esce)
     const FvA = lim(fronteV(pA)), FnA = lim(fronteV(pA) - BANDA)
     const FvB = lim(fronteV(pB)), FnB = lim(fronteV(pB) - BANDA)
-    // nascoste restano con un filo trasparente in vista: così la foto è già dipinta quando entra
-    taglia(imF.current, FvA <= 0 ? 'none' : FvA >= 1 ? 'inset(0 0 99.6% 0)' : `inset(0 0 ${pc(FvA)} 0)`)
-    taglia(imA.current, FnA <= 0 || FvB >= 1 ? 'inset(0 0 99.6% 0)' : `inset(${pc(1 - FnA)} ${pc(FvB)} 0 0)`)
-    taglia(imR.current, FnB <= 0 ? 'inset(0 0 0 99.6%)' : `inset(0 0 0 ${pc(1 - FnB)})`)
-    el.style.setProperty('--f1', (1 - tratto(FvA, 0.36, 0.5)).toFixed(3))
-    el.style.setProperty('--vv', (v / 2).toFixed(4))                 // indicatore sotto le linguette
-    ridisegna(pA, pB, forza)
-    const k = vistaDi(v)
-    if (k !== m.vista) { m.vista = k; el.dataset.fase = String(k + 1); setVista(k) }
+    const FvX = lim(fronteV(pX))
+    // --- tagli delle foto (nascoste restano con un filo in vista: così la foto è già dipinta quando entra)
+    const reg = registro(en)
+    taglia(imF.current, reg >= 1 && FvA <= 0 ? 'none' : `inset(0 ${pc(1 - reg)} ${pc(FvA)} 0)`)
+    taglia(imA.current, `inset(${pc(1 - FnA)} ${pc(FvB)} 0 0)`)
+    taglia(imR.current, `inset(0 0 ${pc(FvX)} ${pc(1 - FnB)})`)
+    // --- tela: un solo passaggio alla volta; si ridisegna solo se è cambiato
+    const c = tela.current, g = m.griglia
+    if (c && g) {
+      const chiave = en < 1 ? 'E' + en.toFixed(4) : pA > 0 && pA < 1 ? 'A' + pA.toFixed(4) : pB > 0 && pB < 1 ? 'B' + pB.toFixed(4)
+        : pX > 0 && pX < 1 ? 'X' + pX.toFixed(4) : ''
+      if (forza || chiave !== m.disegnato) {
+        m.disegnato = chiave
+        const cx = c.getContext('2d')
+        if (cx) {
+          cx.clearRect(0, 0, c.width, c.height)
+          if (chiave[0] === 'E') { if (en > 0) arriva(cx, g, en, m.colore) }
+          else if (chiave[0] === 'A') disegna(cx, g, 0, 1, pA, true, m.colore)
+          else if (chiave[0] === 'B') disegna(cx, g, 1, 2, pB, false, m.colore)
+          else if (chiave[0] === 'X') disegna(cx, g, 2, 3, pX, true, m.colore)
+        }
+      }
+    }
+    // --- linea rossa: si accende a elmo arrivato, si spegne quando il fronte arriva alla visiera
+    metti(el, '--f1', tratto(en, 0.9, 1) * (1 - tratto(FvA, 0.36, 0.5)))
+    metti(el, '--occhi', tratto(t, VT.occhi[0], VT.occhi[1]) * (1 - tratto(t, VT.occhi[2], VT.occhi[3])))
+    metti(el, '--vv', (pA + pB) / 2)
+    metti(el, '--ind', dolce(tratto(t, 0.03, 0.08)) * (1 - tratto(t, VT.esce[0] - 0.03, VT.esce[0] + 0.01)))
+    metti(el, '--fine', dolce(tratto(t, ...VT.fine)))
+    // --- testi: entrano ed escono con lo scorrimento
+    testi.current.forEach((n, k) => {
+      if (!n) return
+      const [a, b, c2, d] = VT.testi[k]
+      const e = dolce(tratto(t, a, b)), u = dolce(tratto(t, c2, d))
+      metti(n, '--e', e, 'e' + k); metti(n, '--u', u, 'u' + k)
+    })
+    const k = vistaDi(pA + pB)
+    if (k !== m.vista) { m.vista = k; el.dataset.fase = String(k + 1) }
   }
 
-  // aggancio animato verso una vista: un rAF solo finché dura
-  const passo = (ora: number) => {
-    const m = M.current, c = m.corsa
-    m.raf = 0
-    if (!c) return
-    const e = esce(lim((ora - c.t0) / c.dur))
-    mostra(c.da + (c.a - c.da) * e)
-    if (e < 1) m.raf = requestAnimationFrame(passo)
-    else m.corsa = null
-  }
-  const vai = (k: number) => {
-    const m = M.current
-    if (m.v < 0) return
-    sez.current?.classList.add('s-elmo--usato')
-    m.corsa = { da: m.v, a: k, t0: performance.now(), dur: 240 + 260 * Math.min(2, Math.abs(k - m.v)) }
-    if (!m.raf) m.raf = requestAnimationFrame(passo)
-  }
+  // la soglia è alta uno schermo e sta in cima alla sezione: 'passa' dà 0…0,5 mentre la sezione sale fino a fermarsi
+  useAvanza(soglia, 'passa', tp => { M.current.pre = lim(tp * 2) - 1; if (M.current.t <= 0) aggiorna() })
+  useAvanza(sez, 'scena', t => { M.current.t = t; if (t > 0) M.current.pre = 0; aggiorna() })
 
-  const tScena = useMisure(sez, scena)
-
-  useAvanza(sez, 'scena', (tr, el) => {
-    const m = M.current
-    // avanzamento sull'altezza stabile della scena (100svh), non su innerHeight che cambia con la barra di Safari
-    const t = tScena(tr)
-    if (Math.abs(t - m.t) < 0.0004) return
-    const dt = m.t < 0 ? 0 : t - m.t
-    m.t = t
-    m.vs = tratto(t, ...VT.apre) + tratto(t, ...VT.gira)
-    el.style.setProperty('--fine', dolce(tratto(t, ...VT.fine)).toFixed(3))
-    el.style.setProperty('--c', (1 - dolce(tratto(t, ...VT.fine))).toFixed(3))
-    if (m.trascina) return                                            // il dito comanda
-    if (m.corsa && dt) { m.corsa = null; cancelAnimationFrame(m.raf); m.raf = 0 }   // si scorre: l'aggancio cede, da dove è
-    if (m.corsa) return
-    if (m.v < 0) { mostra(m.vs); return }
-    const scarto = m.v - m.vs
-    if (Math.abs(scarto) < 0.002) { mostra(m.vs); return }
-    // lo scorrimento va verso la vista mostrata: l'elmo aspetta; se ne allontana: l'elmo lo rincorre, senza balzi
-    if (dt * scarto > 0 || !dt) return
-    const passi = Math.abs(dt) * RINCORSA
-    mostra(Math.abs(scarto) <= passi ? m.vs : m.v - Math.sign(scarto) * passi)
-  })
-
-  // griglia rada (densità ≤ 1,5, celle da 7px): si ricampiona solo quando arriva una foto o cambia la larghezza.
-  // Le foto si decodificano prima (decode, fuori dal filo principale) e il campionamento aspetta un momento di quiete.
+  // griglia rada: si ricampiona solo quando arriva una foto o cambia la larghezza (l'altezza non conta).
+  // Le foto si decodificano prima e il campionamento aspetta un momento di quiete.
   useEffect(() => {
     const q = quadro.current, sz = sez.current, c = tela.current; if (!q || !sz || !c) return
     const foto = [imF.current, imA.current, imR.current]
@@ -546,7 +546,7 @@ function ElmoTel() {
       await Promise.all(foto.map(im => im && im.complete && im.naturalWidth ? im.decode().catch(() => {}) : null))
       if (!vivo) return
       lato0 = lato
-      const dpr = Math.min(devicePixelRatio || 1, DPR_MAX)
+      const dpr = Math.min(devicePixelRatio || 1, DPR_TEL)
       c.width = Math.round(lato * dpr); c.height = Math.round(lato * dpr)
       const S = lato * 0.88 * dpr, o = lato * 0.06 * dpr, cwCss = 7
       const col = Math.max(1, Math.floor(S / dpr / cwCss)), rig = Math.max(1, Math.floor(S / dpr / (cwCss * 1.25)))
@@ -554,88 +554,31 @@ function ElmoTel() {
       for (let i = 0; i < n; i++) { jit[i] = RITARDO * caso(i, 1); vel[i] = 0.6 + 0.8 * caso(i, 2) }
       const m = M.current
       m.colore = getComputedStyle(sz).getPropertyValue('--anima').trim() || '#F28C28'
-      m.griglia = { col, rig, cw: S / col, ch: S / rig, o, S, luce: foto.map(im => campiona(im, col, rig)), jit, vel }
+      // la quarta «foto» è il vuoto: serve all'uscita (l'elmo si disfa e non si ricompone nulla)
+      m.griglia = { col, rig, cw: S / col, ch: S / rig, o, S, luce: [...foto.map(im => campiona(im, col, rig)), null], jit, vel }
       const cx = c.getContext('2d')
       if (cx) { cx.font = `500 ${(S / rig).toFixed(1)}px "JetBrains Mono",ui-monospace,monospace`; cx.textAlign = 'center'; cx.textBaseline = 'middle' }
-      m.disegnato = '*'
-      mostra(m.v < 0 ? m.vs : m.v, true)
+      aggiorna(true)
     }
     let attesa = 0
     const quiete = (fn: () => void) => typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 60)
     const presto = () => { clearTimeout(attesa); attesa = window.setTimeout(() => quiete(() => { misura() }), 30) }
-    // solo la larghezza conta: un cambio d'altezza (barra degli indirizzi) non rifà nulla
     const ro = new ResizeObserver(() => { if (q.clientWidth !== lato0) presto() }); ro.observe(q)
     for (const im of foto) im?.addEventListener('load', presto)
     document.fonts?.load('500 12px "JetBrains Mono"').then(presto, () => {})
+    aggiorna(true)
     return () => {
       vivo = false; ro.disconnect(); clearTimeout(attesa)
-      cancelAnimationFrame(M.current.raf); M.current.raf = 0; cancelAnimationFrame(M.current.rafDito)
       for (const im of foto) im?.removeEventListener('load', presto)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // il dito sull'elmo: trascinare di lato fa scorrere le viste, un tocco passa alla vista dopo
-  useEffect(() => {
-    const q = quadro.current; if (!q) return
-    let id = -1, x0 = 0, y0 = 0, t0 = 0, xs = 0, base = 0, oriz = false, via = false, largo = 1
-    let ultimi: [number, number][] = []                               // ultime posizioni del dito, per la spinta al rilascio
-    const disegnaDito = () => { const m = M.current; m.rafDito = 0; if (m.trascina) mostra(m.voluta) }
-    const giu = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return
-      id = e.pointerId; x0 = e.clientX; y0 = e.clientY; t0 = e.timeStamp; oriz = false; via = false; ultimi = []
-    }
-    const muovi = (e: PointerEvent) => {
-      if (e.pointerId !== id || via) return
-      const dx = e.clientX - x0, dy = e.clientY - y0, m = M.current
-      if (!oriz) {
-        if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { via = true; return }   // è uno scorrimento: non è nostro
-        if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy) * 1.2) return
-        oriz = true; m.trascina = true; xs = e.clientX
-        if (m.corsa) { m.corsa = null; cancelAnimationFrame(m.raf); m.raf = 0 }
-        base = m.v < 0 ? m.vs : m.v; largo = Math.max(160, q.clientWidth * 0.7)   // una vista ogni ~70% del quadro
-        try { q.setPointerCapture(e.pointerId) } catch { /* niente */ }
-        sez.current?.classList.add('s-elmo--usato')
-      }
-      // da dove il gesto è stato riconosciuto: nessun balzo iniziale; ai bordi resiste un poco
-      let v = base - (e.clientX - xs) / largo
-      if (v < 0) v = v / 3; else if (v > 2) v = 2 + (v - 2) / 3
-      m.voluta = lim(v, -0.15, 2.15)
-      ultimi.push([e.clientX, performance.now()]); if (ultimi.length > 5) ultimi.shift()
-      if (!m.rafDito) m.rafDito = requestAnimationFrame(disegnaDito)
-    }
-    const su = (e: PointerEvent) => {
-      if (e.pointerId !== id) return
-      id = -1
-      const m = M.current, dx = e.clientX - x0, dy = e.clientY - y0
-      if (oriz) {
-        m.trascina = false; cancelAnimationFrame(m.rafDito); m.rafDito = 0
-        // spinta: velocità degli ultimi movimenti (px/ms), proiettata di ~180 ms
-        const a = ultimi[0], b = ultimi[ultimi.length - 1]
-        const vel = a && b && b[1] - a[1] > 0 ? (b[0] - a[0]) / (b[1] - a[1]) : 0
-        const proietta = m.voluta - (vel * 180) / largo
-        const da = Math.round(base)
-        let k = Math.round(proietta)
-        if (k === da && Math.abs(m.voluta - base) > 0.18) k = da + Math.sign(m.voluta - base)   // un gesto deciso cambia vista
-        mostra(lim(m.voluta, 0, 2))
-        vai(lim(k, Math.max(0, da - 1), Math.min(2, da + 1)))
-      } else if (e.type === 'pointerup' && !via && Math.abs(dx) < 10 && Math.abs(dy) < 10 && e.timeStamp - t0 < 500) {
-        vai((vistaDi(m.v) + 1) % 3)                                   // tocco: vista dopo (dalla nuca si torna alla fronte)
-      }
-    }
-    q.addEventListener('pointerdown', giu); q.addEventListener('pointermove', muovi)
-    q.addEventListener('pointerup', su); q.addEventListener('pointercancel', su)
-    return () => {
-      q.removeEventListener('pointerdown', giu); q.removeEventListener('pointermove', muovi)
-      q.removeEventListener('pointerup', su); q.removeEventListener('pointercancel', su)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return (
     <section className="s-elmo s-elmo--tel" id="elmo" ref={sez} data-fase="1" aria-label="L’elmo: fronte, visiera alzata, nuca">
-      <div className="s-elmo__fermo" ref={scena}>
-        <div className="s-elmo__quadro" ref={quadro} role="group" aria-label="Elmo: trascina di lato o tocca per cambiare vista">
+      <i className="s-elmo__soglia" ref={soglia} aria-hidden="true" />
+      <div className="s-elmo__fermo">
+        <div className="s-elmo__quadro" ref={quadro}>
           <div className="s-elmo__piano">
             <img ref={imF} className="s-elmo__foto s-elmo__foto--fronte" src={img('elmo-fronte')} width={1024} height={1024}
               alt="L’elmo chiuso: visiera scura con una linea rossa, tre telecamere sulla fronte" decoding="async" draggable={false} />
@@ -644,23 +587,21 @@ function ElmoTel() {
             <img ref={imR} className="s-elmo__foto s-elmo__foto--retro" src={img('elmo-retro')} width={1024} height={1024}
               alt="La nuca dell’elmo: una ventola dietro la griglia e la presa dati" loading="lazy" decoding="async" draggable={false} />
             <i className="s-elmo__respiro" aria-hidden="true" />
+            {ETICHETTE.map((e, k) => (
+              <i key={k} className="s-elmo__occhio" aria-hidden="true" style={v({ left: e.cam[0] + '%', top: e.cam[1] + '%', '--i': k })} />
+            ))}
           </div>
           <canvas ref={tela} className="s-elmo__tela" aria-hidden="true" />
-          <span className="s-elmo__invito" aria-hidden="true"><b>‹</b> Trascina o tocca <b>›</b></span>
         </div>
 
-        <div className="s-elmo__linguette" role="tablist" aria-label="Viste dell’elmo">
-          {VISTE_TEL.map((x, k) => (
-            <button key={k} type="button" role="tab" aria-selected={vista === k} className={vista === k ? 'attiva' : undefined} onClick={() => vai(k)}>
-              <b>0{k + 1}</b> {x.tab}
-            </button>
-          ))}
-          <i className="s-elmo__indice" aria-hidden="true" />
+        <div className="s-elmo__passi" aria-hidden="true">
+          {VISTE_TEL.map((x, k) => <span key={k} data-n={k + 1}><b>0{k + 1}</b> {x.tab}</span>)}
+          <i className="s-elmo__indice" />
         </div>
 
-        <div className="s-elmo__testi" aria-live="polite">
+        <div className="s-elmo__testi">
           {VISTE_TEL.map((x, k) => (
-            <div key={k} className={`s-elmo__vista${vista === k ? ' attiva' : ''}`} aria-hidden={vista !== k}>
+            <div key={k} className="s-elmo__vista" ref={n => { testi.current[k] = n }}>
               <span className="eyebrow">{x.k}</span>
               <h2 className="s-elmo__h">{x.h}</h2>
               <p className="s-elmo__p">{x.p}</p>

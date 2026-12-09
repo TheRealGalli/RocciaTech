@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import Ascii from '../Ascii'
 import Voce, { type Vita } from '../Voce'
-import { useAvanza, tratto, dolce, fermo, tocco, img } from '../roccia'
+import { useAvanza, tratto, dolce, lim, fermo, tocco, img } from '../roccia'
 import { suona } from '../suono'
 import './apertura.css'
 
@@ -95,135 +95,156 @@ function AperturaLarga() {
   )
 }
 
-/* Avanzamento stabile della scena ferma. useAvanza dà t calcolato su innerHeight, che su Safari cambia quando la barra
-   degli indirizzi entra o esce (t farebbe un salto). Qui t si riporta all'altezza della scena (100svh), che non cambia:
-   s = t·(alto − innerHeight) è lo scorrimento dentro la sezione, e t stabile = s / (alto − H).
-   Le misure si leggono solo quando qualcosa cambia davvero misura (ResizeObserver, resize), mai nel giro di useAvanza:
-   così lì non si forza nessun layout. Con la barra nascosta l'ultimo tratto (innerHeight − H) non arriva: le linee
-   del tempo finiscono prima del 0,92. */
-function useMisure(sez: RefObject<HTMLElement | null>, scena: RefObject<HTMLElement | null>) {
-  const m = useRef({ cima: 0, alto: 1, H: 1, IH: 1 })
-  useEffect(() => {
-    const s = sez.current, sc = scena.current; if (!s || !sc) return
-    const leggi = () => {
-      const x = m.current
-      x.cima = s.getBoundingClientRect().top + scrollY; x.alto = s.offsetHeight; x.H = sc.clientHeight || innerHeight; x.IH = innerHeight
-    }
-    leggi()
-    const ro = new ResizeObserver(leggi); ro.observe(s); ro.observe(sc); if (s.parentElement) ro.observe(s.parentElement)
-    addEventListener('resize', leggi)
-    return () => { ro.disconnect(); removeEventListener('resize', leggi) }
-  }, [sez, scena])
-  return (tr: number) => {
-    const x = m.current
-    if (tr <= 0) return 0
-    if (tr >= 1) return Math.min(Math.max((scrollY - x.cima) / Math.max(x.alto - x.H, 1), 0), 1)   // una volta sola, al bordo
-    return Math.min(tr * Math.max(x.alto - x.IH, 1) / Math.max(x.alto - x.H, 1), 1)
-  }
-}
-
 /* ================= telefono =================
-   Una scena ferma corta in tre battute, guidata solo dallo scorrimento, una idea per schermata:
-   1 · il nome: FANTERIA 01 gigante, l'armatura intera (compare in ASCII e si risolve nella foto).
-   2 · di che cosa è fatta: una linea ambra scende sulla figura e sotto di lei l'armatura si apre (foto «esploso»).
-   3 · come si muove: la linea scende di nuovo e l'armatura si mette in cammino (foto «scia»).
-   Le foto non si sovrappongono mai: la vecchia è tagliata sotto la linea, la nuova sopra (solo clip-path).
-   Misure stabili: foto e titolo dipendono solo dalla larghezza (con un tetto in svh per gli schermi bassissimi),
-   e l'avanzamento si calcola sull'altezza della scena (100svh), non su innerHeight: quando la barra degli indirizzi
-   di Safari entra o esce non cambia nulla. */
+   Una scena ferma guidata solo dallo scorrimento verticale, in tre battute, una idea per schermata:
+   1 · il nome: FANTERIA 01 gigante dietro la figura intera, grande (compare in ASCII e si risolve nella foto).
+   2 · di che cosa è fatta: la figura si avvicina fino al busto e una fascia di scansione le scende addosso;
+       dentro la fascia si vede la trama esagonale del grafene, disegnata sulla sagoma.
+   3 · come si muove: la figura si allontana, la fascia scende di nuovo e dentro di lei l'armatura è solo trama;
+       sopra la fascia si ricompone già in cammino (foto «scia»), e continua ad avanzare piano finché esce.
+   Le foto non si sovrappongono mai: la vecchia è tagliata sotto la fascia, la nuova sopra (solo clip-path).
+   Le due trame sono tele disegnate una volta sola (mai durante lo scorrimento): poi si muove soltanto il loro taglio.
+   Misure stabili: tutto dipende dalla larghezza e da svh; l'avanzamento arriva da useAvanza (già su altezza stabile). */
 const TEMPI = [
   { k: 'Di che cosa è fatta', h: 'Placche e tuta\ndi grafene.', p: 'Le placche sembrano ferro: sono leggere e più dure dell’acciaio. Sotto, una maglia che si piega come un tessuto e non si taglia.' },
   { k: 'Come si muove', h: 'Cammina.\nNon vola.', p: 'Motori alle giunture. Nel gomito, una carica a gas dà peso al colpo. Armi e laser antidrone mirano insieme all’elmo.' },
 ] as const
 // linea del tempo (t della scena)
 const TT = {
-  titolo: [0.08, 0.2] as const,                   // il titolo se ne va
-  passa: [[0.16, 0.32], [0.52, 0.68]] as const,    // le due linee che scendono
-  dentro: [[0.2, 0.3], [0.57, 0.66]] as const,  // i testi entrano
-  fuori: [[0.51, 0.57], [2, 2]] as const,          // e se ne vanno (l'ultimo resta)
+  titolo: [0.03, 0.17] as const,                     // titolo e frase se ne vanno
+  vicino: [0.04, 0.3] as const,                      // la figura si avvicina al busto
+  passa1: [0.13, 0.4] as const,                      // prima fascia: la trama sul busto
+  lontano: [0.5, 0.76] as const,                     // la figura si allontana
+  passa2: [0.5, 0.76] as const,                      // seconda fascia: dall'intera alla figura in cammino
+  dentro: [[0.2, 0.3], [0.64, 0.74]] as const,       // i testi entrano
+  fuori: [[0.48, 0.54], [0.9, 0.97]] as const,       // e se ne vanno
+  esce: [0.88, 0.98] as const,                       // la figura esce camminando: lo schermo resta libero per la scena dopo
 }
+const FASCIA = 0.14                                  // altezza della fascia, in frazione della foto
+const FIN1 = 0.8                                     // la prima fascia si ferma dove la figura avvicinata esce dallo schermo
 const FOTO_TEL = [
-  { nome: 'esploso', alt: 'Fanteria 01 aperta: le placche staccate attorno alla tuta nera' },
+  { nome: 'intera', alt: 'Fanteria 01, figura intera con mantello rosso e mano sinistra alzata' },
   { nome: 'scia', alt: 'Fanteria 01 in cammino, con una scia di fumo viola alle spalle' },
 ] as const
-// nascosta = tagliata quasi tutta: resta un filo trasparente in vista, così la foto è già dipinta quando la linea la scopre
+// nascosta = tagliata quasi tutta: resta un filo trasparente in vista, così la foto è già dipinta quando la fascia la scopre
 const VIA = 'inset(0 0 99.8% 0)'
+
+/* La trama: nido d'ape ambra disegnato una volta su una tela grande quanto la foto e ritagliato sulla sagoma della foto. */
+function trama(tela: HTMLCanvasElement, foto: HTMLImageElement) {
+  const w = tela.clientWidth, h = tela.clientHeight; if (!w || !h || !foto.naturalWidth) return false
+  const d = Math.min(devicePixelRatio || 1, 1.25), c = tela.getContext('2d'); if (!c) return false
+  tela.width = Math.round(w * d); tela.height = Math.round(h * d)
+  c.setTransform(d, 0, 0, d, 0, 0)
+  c.fillStyle = 'rgba(242,140,40,.13)'; c.fillRect(0, 0, w, h)
+  const r = Math.max(5.5, w / 62), dx = r * Math.sqrt(3), dy = r * 1.5
+  c.beginPath()
+  for (let j = -1, y = -r; y < h + r; j++, y += dy) {
+    for (let x = (j & 1 ? dx / 2 : 0) - dx; x < w + dx; x += dx) {
+      // tre lati per esagono (gli altri li disegnano i vicini)
+      c.moveTo(x, y - r); c.lineTo(x + dx / 2, y - r / 2); c.lineTo(x + dx / 2, y + r / 2); c.lineTo(x, y + r)
+    }
+  }
+  c.strokeStyle = '#F7A64E'; c.lineWidth = 1; c.globalAlpha = 0.9; c.stroke()
+  c.globalAlpha = 1; c.globalCompositeOperation = 'destination-in'
+  try { c.drawImage(foto, 0, 0, w, h) } catch { return false }
+  c.globalCompositeOperation = 'source-over'
+  return true
+}
 
 function AperturaTel() {
   const ref = useRef<HTMLElement>(null)
-  const scena = useRef<HTMLDivElement>(null)
   const strati = useRef<(HTMLDivElement | null)[]>([])
+  const trame = useRef<(HTMLCanvasElement | null)[]>([])
   const tagli = useRef<string[]>([])
-  const ultimo = useRef(-1)
-  // l'ASCII serve solo all'arrivo: quando la figura intera è tutta coperta dalla prima linea, diventa una foto semplice,
-  // così tornando indietro c'è già (niente nuova scansione, niente vuoto)
+  const vars = useRef<Record<string, string>>({})
+  // l'ASCII serve solo all'arrivo: quando la prima fascia è passata la figura intera diventa una foto semplice,
+  // così tornando indietro c'è già (niente nuova scansione, niente vuoto, nessun ciclo che gira sotto)
   const [ascii, setAscii] = useState(!fermo)
   const asciiVivo = useRef(ascii)
 
-  const taglia = (k: number, cp: string) => {
-    const el = strati.current[k]
+  const taglia = (k: number, cp: string, el: HTMLElement | null) => {
     if (el && tagli.current[k] !== cp) { tagli.current[k] = cp; el.style.clipPath = cp }
   }
 
-  const tScena = useMisure(ref, scena)
-
-  useAvanza(ref, 'scena', (tr, el) => {
+  // le due trame si disegnano a pagina ferma, appena le foto sono pronte; si rifanno solo se cambia la misura
+  useEffect(() => {
     if (fermo) return
-    // avanzamento sull'altezza stabile della scena (100svh), non su innerHeight che cambia con la barra di Safari
-    const t = tScena(tr)
-    if (Math.abs(t - ultimo.current) < 0.0004) return
-    ultimo.current = t
-    const s = el.style
-    s.setProperty('--c', (1 - tratto(t, 0, 0.05)).toFixed(3))                        // invito a scorrere
-    s.setProperty('--ti', dolce(tratto(t, ...TT.titolo)).toFixed(4))                  // titolo che esce
-    s.setProperty('--z', dolce(tratto(t, 0.05, 0.9)).toFixed(4))                       // la figura si avvicina piano
-    // linee: q = posizione della linea (0 in cima, 1 in fondo alla figura)
-    const q = TT.passa.map(([a, b]) => tratto(t, a, b))
-    // strato 0 (intera): resta sotto la prima linea; strato 1 (esploso): tra la prima e la seconda; strato 2 (scia): sopra la seconda
-    // la foto occupa il 6%…94% dello strato: la linea in q cade al (6 + 88·q)% della sua altezza
-    const sopra = (x: number) => (6 + 88 * x).toFixed(2) + '%', sotto = (x: number) => (94 - 88 * x).toFixed(2) + '%'
-    taglia(0, q[0] <= 0 ? 'none' : q[0] >= 1 ? VIA : `inset(${sopra(q[0])} 0 0 0)`)
-    taglia(1, q[0] <= 0 || q[1] >= 1 ? VIA : q[1] <= 0 ? (q[0] >= 1 ? 'none' : `inset(0 0 ${sotto(q[0])} 0)`) : `inset(${sopra(q[1])} 0 0 0)`)
-    taglia(2, q[1] <= 0 ? VIA : q[1] >= 1 ? 'none' : `inset(0 0 ${sotto(q[1])} 0)`)
-    const attiva = q[1] > 0 && q[1] < 1 ? q[1] : q[0] > 0 && q[0] < 1 ? q[0] : -1
-    s.setProperty('--ly', attiva < 0 ? '0' : attiva.toFixed(4))
-    s.setProperty('--lo', attiva < 0 ? '0' : '1')
-    TEMPI.forEach((_, k) => {
-      const [a, b] = TT.dentro[k], [c, d0] = TT.fuori[k]
-      const d = dolce(tratto(t, a, b)), f = dolce(tratto(t, c, d0))
-      s.setProperty(`--e${k}`, d.toFixed(3)); s.setProperty(`--x${k}`, f.toFixed(3))
-    })
-    if (asciiVivo.current && q[0] >= 1) { asciiVivo.current = false; setAscii(false) }   // una volta sola, a figura coperta
+    let vivo = true, largo = 0
+    const foto = FOTO_TEL.map(f => { const im = new Image(); im.decoding = 'async'; im.src = img(f.nome); return im })
+    const fai = () => {
+      const t0 = trame.current[0]; if (!vivo || !t0 || t0.clientWidth === largo) return
+      if (foto.every((im, k) => { const c = trame.current[k]; return c ? trama(c, im) : false })) largo = t0.clientWidth
+    }
+    Promise.all(foto.map(im => im.decode().catch(() => {}))).then(fai)
+    const ro = new ResizeObserver(fai); if (trame.current[0]) ro.observe(trame.current[0])
+    return () => { vivo = false; ro.disconnect() }
+  }, [])
+
+  useAvanza(ref, 'scena', (t, el) => {
+    if (fermo) return
+    const s = el.style, v = vars.current
+    const metti = (n: string, x: string) => { if (v[n] !== x) { v[n] = x; s.setProperty(n, x) } }
+    metti('--c', (1 - tratto(t, 0, 0.04)).toFixed(3))                                 // invito a scorrere
+    metti('--ti', dolce(tratto(t, ...TT.titolo)).toFixed(4))                          // titolo e frase che escono
+    // figura: si avvicina (a), poi si allontana (b) e cammina (w), infine esce (u)
+    const a = dolce(tratto(t, ...TT.vicino)), b = dolce(tratto(t, ...TT.lontano)), u = dolce(tratto(t, ...TT.esce))
+    const w = tratto(t, TT.lontano[0], 1)
+    metti('--fy', a.toFixed(4))
+    metti('--sc', (1 + 0.38 * a - 0.46 * b).toFixed(4))
+    metti('--fx', (-5 * a * (1 - b) + b * (-4 + 7 * w) + 34 * u).toFixed(3))           // in vw
+    metti('--fo', (1 - u).toFixed(3))
+    // fasce: q = bordo basso della fascia (0 in cima alla foto, 1 in fondo); la fascia è alta FASCIA
+    const k1 = tratto(t, ...TT.passa1), k2 = tratto(t, ...TT.passa2)
+    const q1 = k1 * (FIN1 + FASCIA), q2 = k2 * (1 + FASCIA)
+    const in1 = k1 > 0 && k1 < 1, in2 = k2 > 0 && k2 < 1
+    // strati: la foto occupa il 6%…94% dello strato; le tele della trama coincidono con la foto
+    const S = (x: number) => (6 + 88 * lim(x)).toFixed(2) + '%', Sg = (x: number) => (94 - 88 * lim(x)).toFixed(2) + '%'
+    const L = (x: number) => (100 * lim(x)).toFixed(2) + '%', Lg = (x: number) => (100 - 100 * lim(x)).toFixed(2) + '%'
+    taglia(0, k2 <= 0 ? 'none' : k2 >= 1 ? VIA : `inset(${S(q2)} 0 0 0)`, strati.current[0])
+    taglia(1, k2 >= 1 ? 'none' : q2 - FASCIA <= 0 ? VIA : `inset(0 0 ${Sg(q2 - FASCIA)} 0)`, strati.current[1])
+    const q = in2 ? q2 : in1 ? q1 : -1
+    const banda = q < 0 ? VIA : `inset(${L(q - FASCIA)} 0 ${Lg(q)} 0)`
+    taglia(2, banda, trame.current[0])
+    taglia(3, in2 ? banda : VIA, trame.current[1])
+    metti('--ly', q < 0 ? '0' : lim(q).toFixed(4))
+    metti('--lo', q < 0 || q > 1 ? '0' : '1')
+    metti('--lv', in2 ? '1' : '0')                                                    // nella seconda fascia la trama è piena
+    for (let k = 0; k < 2; k++) {
+      const d = TT.dentro[k], f = TT.fuori[k]
+      metti(`--e${k}`, dolce(tratto(t, d[0], d[1])).toFixed(3))
+      metti(`--x${k}`, dolce(tratto(t, f[0], f[1])).toFixed(3))
+    }
+    if (asciiVivo.current && k1 >= 1) { asciiVivo.current = false; setAscii(false) }   // una volta sola
   })
 
-  const ALT0 = 'Fanteria 01, figura intera con mantello rosso e mano sinistra alzata'
   return (
     <section className="s-apertura s-apertura--tel" id="top" ref={ref} aria-label="Fanteria 01, l’armatura del King">
-      <div className="apt-scena" ref={scena}>
+      <div className="apt-scena">
         <div className="apt-bagliore" aria-hidden="true" />
+
+        <h1 className="apt-titolo" aria-label="Fanteria 01">
+          <span aria-hidden="true">Fanteria</span>
+          <span aria-hidden="true">01</span>
+        </h1>
 
         <div className="apt-figura">
           <div className="apt-strato" ref={n => { strati.current[0] = n }}>
             {ascii
-              ? <Ascii src={img('intera')} alt={ALT0} proporzione={864 / 1152} />
-              : <img className="apt-foto" src={img('intera')} width={864} height={1152} alt={ALT0} decoding="async" draggable={false} />}
+              ? <Ascii src={img('intera')} alt={FOTO_TEL[0].alt} proporzione={864 / 1152} />
+              : <img className="apt-foto" src={img('intera')} width={864} height={1152} alt={FOTO_TEL[0].alt} decoding="sync" draggable={false} />}
           </div>
-          {FOTO_TEL.map((f, k) => (
-            <div key={f.nome} className="apt-strato apt-strato--foto" ref={n => { strati.current[k + 1] = n }}>
-              <img className="apt-foto" src={img(f.nome)} width={864} height={1152} alt={f.alt} loading="eager" decoding="async" draggable={false} />
-            </div>
-          ))}
+          <div className="apt-strato apt-strato--foto" ref={n => { strati.current[1] = n }}>
+            <img className="apt-foto" src={img('scia')} width={864} height={1152} alt={FOTO_TEL[1].alt} loading="eager" decoding="async" draggable={false} />
+          </div>
+          <canvas className="apt-trama" ref={n => { trame.current[0] = n }} aria-hidden="true" />
+          <canvas className="apt-trama" ref={n => { trame.current[1] = n }} aria-hidden="true" />
           <i className="apt-linea" aria-hidden="true" />
         </div>
 
         <header className="apt-testa">
           <span className="eyebrow">Fanteria antidrone</span>
-          <h1 className="apt-titolo" aria-label="Fanteria 01">
-            <span aria-hidden="true">Fanteria</span>
-            <span aria-hidden="true">01</span>
-          </h1>
-          <p className="apt-frase"><b>L’armatura del King.</b> Il King la mostra intera, poi la apre.</p>
         </header>
+        <p className="apt-frase"><b>L’armatura del King.</b> Il King la mostra intera, poi la apre.</p>
 
         {TEMPI.map((x, k) => (
           <div key={k} className={`apt-tempo apt-tempo--${k}`}>

@@ -93,19 +93,22 @@
 
 /* telefono: figura grande sopra (60% dello schermo), testi sotto in una colonna; un tocco = un colpo */
 @media (max-width:820px){
-  .s-micro{height:300vh}
+  .s-micro{height:400svh; --inv:0}
   .s-micro .mc-scena{touch-action:pan-y; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; cursor:crosshair}
   .s-micro .mc-invito{
-    position:absolute; z-index:3; right:var(--pad); top:calc(51px + 2svh); margin:0; pointer-events:none;
+    position:absolute; z-index:3; right:var(--pad); bottom:calc(2.5svh + env(safe-area-inset-bottom,0px)); margin:0; pointer-events:none;
     font:500 11px/1.6 var(--mono); letter-spacing:.18em; text-transform:uppercase; text-align:right; color:var(--anima);
-    text-shadow:0 0 12px rgba(6,5,5,.95); transition:opacity .5s ease, transform .5s ease;
+    text-shadow:0 0 12px rgba(6,5,5,.95); opacity:var(--inv);
   }
-  .s-micro .mc-invito::before{content:""; display:inline-block; width:7px; height:7px; margin-right:8px; border-radius:50%; background:var(--anima); box-shadow:0 0 10px var(--anima); vertical-align:1px}
-  .s-micro .mc-invito.usato{opacity:0; transform:translate3d(0,-6px,0)}
+  /* dopo il primo colpo l'invito se ne va (il contenitore porta la dissolvenza, la riga sopra segue lo scorrimento) */
+  .s-micro .mc-invito span{display:block; transition:opacity .5s ease, transform .5s ease}
+  .s-micro .mc-invito.usato span{opacity:0; transform:translate3d(0,6px,0)}
+  .s-micro .mc-invito span::before{content:""; display:inline-block; width:7px; height:7px; margin-right:8px; border-radius:50%; background:var(--anima); box-shadow:0 0 10px var(--anima); vertical-align:1px}
   .s-micro .mc-intro,
   .s-micro .mc-m{left:var(--pad); right:var(--pad); top:auto; bottom:calc(4svh + env(safe-area-inset-bottom,0px)); max-width:none}
   .s-micro .mc-intro{top:61svh; bottom:auto}
   .s-micro .mc-m{top:63svh; bottom:auto}
+  .s-micro .mc-fine{top:61svh}
   .s-micro .mc-intro .h2{font-size:clamp(34px,10vw,52px); margin-top:10px}
   .s-micro .mc-aria{margin-top:10px; font-size:13px}
   .s-micro .mc-intro .lead{font-size:16px; margin-top:8px}
@@ -116,11 +119,15 @@
   .s-micro .mc-sposta .mc-parola{font-size:min(11.5vw,60px)}
   .s-micro .mc-nota{font-size:16px; margin-top:10px !important}
   .s-micro .mc-sposta{opacity:calc(var(--so) * (1 - min(1, var(--kk) * 4)))}
+  /* la nota arriva appena la riga è scritta (lo scarto dura poco: non farebbe in tempo a leggersi); niente contorno doppio, che in piccolo sembra un difetto */
+  .s-micro .mc-sposta .mc-nota{opacity:clamp(0, calc(var(--si) * 3 - 2), 1)}
+  .s-micro .mc-ombra{display:none}
   .s-micro .mc-frase{font-size:min(9vw,44px)}
   .s-micro .mc-righe{margin-top:14px; gap:4px}
   .s-micro .mc-righe li{font-size:16px; letter-spacing:.02em}
   .s-micro .mc-salto{font-size:min(8.6vw,40px)}
-  .s-micro .mc-volo{font-size:min(15vw,80px); white-space:normal}
+  /* qui le due righe sono vicine: «Sembra di volare.» sale da sotto, senza passare sopra la riga del salto */
+  .s-micro .mc-volo{font-size:min(15vw,80px); white-space:normal; transform:translate3d(0, calc((1 - var(--cv)) * .4em), 0)}
 }
 
 /* meno movimento: un fotogramma fermo (figura, punti accesi) e il racconto sotto */

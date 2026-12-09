@@ -20,6 +20,12 @@ const FRAGRANZE: { nome: Nome; colore: string }[] = [
 
 const FRASE = 'Il potere si sente anche in battaglia.'.split(' ')
 
+/* Telefono (deciso al caricamento): la scena ha tempi suoi e l'essenza la sceglie lo scorrimento.
+   Mentre la figura attraversa lo schermo la scia passa da Brace a Tiranno a Corona; il tocco su un tasto resta
+   (vale finché lo scorrimento non entra nella zona dell'essenza successiva). */
+const TEL = matchMedia('(max-width: 820px)').matches
+const ZONE = [0.17, 0.3]                       // sotto la prima soglia Brace, poi Tiranno, poi Corona
+
 /* ───────────────────────── la scia in caratteri ─────────────────────────
    Fumo «euleriano» su una griglia di caratteri: ogni cella ha una densità; a ogni fotogramma la densità viene
    trasportata da un campo di vento (salita lenta + deriva all'indietro + vortici da rumore coerente + getto
@@ -120,7 +126,8 @@ function useScia(
     const misura = () => {
       const R = cv.getBoundingClientRect()
       W = Math.max(1, R.width); H = Math.max(1, R.height)
-      const dpr = Math.min(devicePixelRatio || 1, 1.5)
+      figW = fig.offsetWidth
+      const dpr = Math.min(devicePixelRatio || 1, TEL ? 1.25 : 1.5)
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       // corpo del carattere scelto perché le celle restino sotto il tetto (telefono: più rade)
@@ -146,7 +153,7 @@ function useScia(
 
     // posizione dei diffusori sullo schermo (px della tela)
     const E = new Float32Array(4), Ep = new Float32Array(4)
-    let vF = 0
+    let vF = 0, figW = 0
     const diffusori = () => {
       if (fermo) {
         const rc = cv.getBoundingClientRect(), ri = fig.getBoundingClientRect()
@@ -157,8 +164,9 @@ function useScia(
         return
       }
       // stessa formula del CSS: translateX(fx·(100vw + fw) − fw), figura appoggiata in basso
-      const fw = fig.offsetWidth, fh = fw * 1152 / 864
-      const left = c.fx * (innerWidth + fw) - fw, top = H - fh
+      // telefono: larghezze lette una volta in misura() (niente letture di layout a ogni fotogramma)
+      const fw = TEL ? figW : fig.offsetWidth, fh = fw * 1152 / 864
+      const left = c.fx * ((TEL ? W : innerWidth) + fw) - fw, top = H - fh
       for (let e = 0; e < 2; e++) {
         E[e * 2] = left + DIFFUSORI[e].u * fw
         E[e * 2 + 1] = top + DIFFUSORI[e].v * fh
@@ -357,8 +365,8 @@ export default function Corredo() {
   const ref = useRef<HTMLElement>(null)
   const telaRef = useRef<HTMLCanvasElement>(null)
   const figRef = useRef<HTMLDivElement>(null)
-  const [scelta, setScelta] = useState<Nome>('Corona')   // la foto è nata con il fumo viola: si parte da Corona
-  const stato = useRef({ soffio: false, aggancio: false, targa: false, mantello: false })
+  const [scelta, setScelta] = useState<Nome>(TEL && !fermo ? 'Brace' : 'Corona')   // la foto è nata con il fumo viola: si parte da Corona
+  const stato = useRef({ soffio: false, aggancio: false, targa: false, mantello: false, zona: -1 })
   const f = FRAGRANZE.find(x => x.nome === scelta)!
   const scia = useScia(ref, telaRef, figRef, f.colore)
 
@@ -366,6 +374,7 @@ export default function Corredo() {
     if (fermo) return
     const s = stato.current
     const v = (k: string, x: number) => el.style.setProperty(k, x.toFixed(4))
+    if (TEL) { telefono(t, el); return }
 
     // tempo 1: la scia
     const fx = tratto(t, 0.03, 0.5)                                    // passo costante: niente easing, è una camminata
@@ -402,7 +411,45 @@ export default function Corredo() {
     const mantello = t > 0.55
     if (mantello !== s.mantello) { s.mantello = mantello; if (mantello) el.dataset.mantello = ''; else delete el.dataset.mantello }
   })
+  /* Telefono: stessa scena, tempi suoi. La figura entra, attraversa e intanto l'essenza cambia da sola con lo scorrimento;
+     il testo lascia il posto alla frase senza mai sovrapporsi; il mantello cala subito dopo, senza schermo vuoto in mezzo. */
+  const telefono = (t: number, el: HTMLElement) => {
+    const s = stato.current
+    const v = (k: string, x: number) => el.style.setProperty(k, x.toFixed(4))
+    const fx = tratto(t, 0.02, 0.5)
+    const fumo = tratto(t, 0, 0.06) * (1 - tratto(t, 0.5, 0.56))
+    v('--fx', fx)
+    v('--fumo', fumo)
+    v('--ti', dolce(tratto(t, 0.01, 0.07)) * (1 - dolce(tratto(t, 0.21, 0.27))))
+    v('--fr', tratto(t, 0.3, 0.41))
+    v('--fo', 1 - dolce(tratto(t, 0.5, 0.56)))
+    v('--bt', tratto(t, 0.02, 0.06) * (1 - tratto(t, 0.49, 0.53)))
+    const c = scia.current
+    c.fx = fx; c.fumo = fumo
+    const attiva = t < 0.58
+    if (attiva !== c.attiva) c.attiva = attiva
+    if (attiva) c.sveglia()
 
+    // l'essenza segue lo scorrimento: cambia stato solo quando si entra in un'altra zona
+    const zona = t < ZONE[0] ? 0 : t < ZONE[1] ? 1 : 2
+    if (zona !== s.zona) { s.zona = zona; setScelta(FRAGRANZE[zona].nome) }
+
+    v('--rs', dolce(tratto(t, 0.5, 0.58)) * (1 - 0.9 * tratto(t, 0.95, 1)))
+    const cd = tratto(t, 0.5, 0.62)
+    v('--cd', cd * (2 - cd))                                           // sul telefono entra subito e frena all'aggancio: niente rosso vuoto
+    v('--tm', dolce(tratto(t, 0.65, 0.72)))
+    v('--tg', dolce(tratto(t, 0.8, 0.88)))
+    v('--td', dolce(tratto(t, 0.86, 0.93)))
+
+    if (!s.soffio && t > 0.04) { s.soffio = true; suona('soffio') }
+    else if (s.soffio && t < 0.01) s.soffio = false
+    if (!s.aggancio && cd >= 1) { s.aggancio = true; el.dataset.aggancio = ''; suona('aggancio') }
+    else if (s.aggancio && cd < 0.97) { s.aggancio = false; delete el.dataset.aggancio }
+    const targa = t > 0.79
+    if (targa !== s.targa) { s.targa = targa; if (targa) el.dataset.targa = ''; else delete el.dataset.targa }
+    const mantello = t > 0.555
+    if (mantello !== s.mantello) { s.mantello = mantello; if (mantello) el.dataset.mantello = ''; else delete el.dataset.mantello }
+  }
 
   return (
     <section

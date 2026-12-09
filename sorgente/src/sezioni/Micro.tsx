@@ -32,6 +32,15 @@ const AMBRA = '#F28C28', BIANCO = '#FFE9D2', ROSSO = '#FF2A2A'
    spingono, la figura scarta, quelli dall'altro lato la fermano; il colpo passa dove stava, poi lei torna in asse. */
 const TEL = matchMedia('(max-width: 820px)').matches
 const DUR_TIRO = 1500                     // ms di un colpo al tocco
+/* Telefono: il racconto ha tempi suoi. L'avanzamento della scena (p) si rimappa sulla scaletta comune (d) a tratti lineari,
+   così ogni battuta ha circa mezzo schermo di scorrimento e l'ultima resta ferma un momento prima che la scena riparta. */
+const NODI_P = [0, 0.14, 0.29, 0.44, 0.62, 0.79, 0.94, 1]
+const NODI_D = [0.05, 0.25, 0.46, 0.655, 0.775, 0.925, 0.99, 1]
+const rimappa = (p: number) => {
+  let i = 1
+  while (i < NODI_P.length - 1 && p > NODI_P[i]) i++
+  return NODI_D[i - 1] + (NODI_D[i] - NODI_D[i - 1]) * lim((p - NODI_P[i - 1]) / (NODI_P[i] - NODI_P[i - 1]))
+}
 type Tiro = { t0: number; tx: number; ty: number; cx: number; cy: number; dir: number; amp: number; ox: number }
 
 // --- fasi della scena: un solo vettore riscritto a ogni passo, letto sia dalla tela sia dal CSS
@@ -75,6 +84,14 @@ function fasi(t: number) {
   F[SALTO] = pC
   F[FC] = pC > 0 && pC < 1 ? Math.max(lim(pC * 25) * (1 - tratto(pC, 0.08, 0.35)), 0.6 * lim((pC - 0.78) / 0.06) * (1 - tratto(pC, 0.9, 1))) : 0
   F[15] = tratto(t, 0.925, 0.955); F[16] = dolce(tratto(t, 0.95, 0.985)); F[17] = tratto(t, 0.965, 0.99)
+  if (TEL) {
+    // sul telefono i testi stanno tutti nello stesso posto: ognuno esce del tutto prima che entri il successivo
+    F[0] = 1 - tratto(t, 0.215, 0.25)
+    F[5] = 1 - tratto(t, 0.435, 0.462)
+    F[11] = 1 - tratto(t, 0.758, 0.775)
+    F[12] = tratto(t, 0.782, 0.835)
+    F[13] = tratto(t, 0.84, 0.885)
+  }
 }
 /** Un colpo al tocco, p = 0..1: scarto, getti di partenza (lato di chi spara) e di frenata (lato opposto), mira, proiettile. */
 const TR = { off: 0, lancio: 0, frena: 0, mira: 0, via: 0, colpo: 0, ombra: 0 }
@@ -151,6 +168,10 @@ export default function Micro() {
   const passo = useRef<(t: number) => void>(() => {})
   const cache = useRef(new Float32Array(NOMI.length).fill(-9))
   const spara = useRef<(x: number, y: number) => void>(() => {})
+  const entra = useRef(TEL && !fermo ? 0 : 1)                      // telefono: quanto della sagoma è scritto mentre la scena sale
+  const passoE = useRef<() => void>(() => {})
+  const misure = useRef<[number, number]>([0, 0])                  // altezza della sezione e della scena
+  const invito = useRef(-1)
   const [usato, setUsato] = useState(false)                        // l'invito «Tocca» sparisce dopo il primo colpo
   const tocca = (e: React.MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -160,6 +181,12 @@ export default function Micro() {
 
   useAvanza(ref, 'scena', (t, el) => {
     if (fermo) return
+    if (TEL) {
+      // l'invito al tocco c'è solo a scena ferma, e lascia il posto alla chiusura
+      const v = tratto(t, 0.015, 0.05) * (1 - tratto(t, 0.77, 0.8))
+      if (v !== invito.current) { invito.current = v; el.style.setProperty('--inv', v.toFixed(3)) }
+      t = rimappa(t)
+    }
     fasi(t)
     const s = el.style, k = cache.current
     for (let i = 0; i < NOMI.length; i++) {
@@ -167,6 +194,16 @@ export default function Micro() {
       if (Math.abs(v - k[i]) > 0.0015 || (v !== k[i] && (v === 0 || v === 1))) { k[i] = v; s.setProperty(NOMI[i], v.toFixed(3)) }
     }
     passo.current(t)
+  })
+  /* Telefono, giunzione con la sezione prima: mentre la scena sale dal basso la sagoma si scrive riga per riga,
+     ed è intera quando la scena si ferma. Qui t è l'avanzamento «passa»: serve solo il tratto d'ingresso. */
+  useAvanza(ref, 'passa', (t, el) => {
+    if (!TEL || fermo) return
+    const [Hz, H] = misure.current; if (!H) return                 // misure lette in misura(), non a ogni fotogramma
+    const e = tratto(t * (Hz + H) / H, 0.1, 0.94)
+    if (e === entra.current) return
+    entra.current = e
+    passoE.current()
   })
 
   useEffect(() => {
@@ -202,8 +239,9 @@ export default function Micro() {
       try { if (!maschera) prepara() } catch { return }
       Ws = sc.clientWidth; Hs = sc.clientHeight
       if (!Ws || !Hs) return
+      misure.current[0] = ref.current!.offsetHeight; misure.current[1] = Hs
       const telefono = Ws <= 820
-      dpr = Math.min(devicePixelRatio || 1, 1.5)
+      dpr = Math.min(devicePixelRatio || 1, telefono ? 1.25 : 1.5)
       c.width = Math.round(Ws * dpr); c.height = Math.round(Hs * dpr)
       // riquadro della figura (px CSS), proporzione della foto 3:4
       let centro: number
@@ -258,7 +296,7 @@ export default function Micro() {
 
     const disegna = (t: number, ora: number) => {
       if (!righe || !P) return
-      if (fermo) { F.fill(0); F[L_] = 1; F[COMPARSA] = 1 } else fasi(t)
+      if (fermo) { F.fill(0); F[L_] = 1; F[COMPARSA] = 1 } else { fasi(t); if (TEL) F[COMPARSA] = entra.current }
       cx.setTransform(dpr, 0, 0, dpr, 0, 0)
       cx.clearRect(0, 0, Ws, Hs)
       cx.font = font; cx.textBaseline = 'top'; cx.textAlign = 'left'
@@ -415,6 +453,7 @@ export default function Micro() {
       tiro = { t0: performance.now(), tx: x, ty: y, cx: cx0, cy: cy0, dir, amp, ox: oxScorre }
       if (!anim && vista) anim = requestAnimationFrame(giro)
     }
+    passoE.current = () => disegna(tt, performance.now())
     passo.current = (t: number) => {
       tt = t
       const ora = performance.now()
@@ -432,7 +471,7 @@ export default function Micro() {
     document.fonts?.load('500 12px "JetBrains Mono"').then(misura, () => {})
     return () => {
       cancelAnimationFrame(anim); io.disconnect(); ro.disconnect()
-      foto.removeEventListener('load', misura); passo.current = () => {}; spara.current = () => {}
+      foto.removeEventListener('load', misura); passo.current = () => {}; passoE.current = () => {}; spara.current = () => {}
     }
   }, [])
 
@@ -449,7 +488,7 @@ export default function Micro() {
 
         {!fermo && TEL && (
           <>
-            <p className={`mc-invito${usato ? ' usato' : ''}`} aria-hidden="true">Tocca lo schermo.<br />Spari tu.</p>
+            <p className={`mc-invito${usato ? ' usato' : ''}`} aria-hidden="true"><span>Tocca lo schermo.<br />Spari tu.</span></p>
 
             <header className="mc-intro">
               <p className="eyebrow">Micropropulsori</p>

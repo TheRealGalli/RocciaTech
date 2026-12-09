@@ -121,7 +121,7 @@
 
 /* telefono: gamba al centro, etichette in alto sopra l'immagine con un fondo scuro leggero */
 @media (max-width:819px){
-  .s-gambe{--L:150svh; --A:52svh; height:290vh}
+  .s-gambe{--L:150svh; --A:52svh; height:300svh}
   .s-gambe .gb-intro{max-width:none; right:var(--pad)}
   .s-gambe .gb-intro .h2{font-size:clamp(36px,11vw,56px)}
   .s-gambe .gb-asta{right:12px}
@@ -136,12 +136,22 @@
   .s-gambe .gb-ginocchio .gb-nome{font-size:min(14vw,80px)}
   .s-gambe .gb-caviglia .gb-nome{font-size:min(7.4vw,40px); letter-spacing:.24em}
   .s-gambe .gb-fessura{left:16px; right:16px}
+  /* il cursore compare a parola finita: prima restava staccato a destra delle lettere non ancora scritte */
+  .s-gambe .gb-caviglia b{opacity:clamp(0, calc(var(--e3) * 9 - 7.5), 1)}
   /* revisione telefono: il riquadro scuro compare con la sua etichetta (prima restava vuoto sopra la gamba e sopra il titolo) */
   .s-gambe .gb-anca{opacity:calc(var(--o1) * min(1, calc(var(--e1) * 3)))}
   .s-gambe .gb-ginocchio{opacity:calc(var(--o2) * min(1, calc(var(--e2) * 3)))}
   .s-gambe .gb-caviglia{opacity:calc(var(--o3) * min(1, calc(var(--e3) * 3)))}
   .s-gambe .gb-nota{font-size:12px; margin-top:10px}
-  .s-gambe .gb-scale{top:30svh; font-size:16vw}
+  /* la frase non attraversa più lo schermo di lato (a metà corsa non si leggeva mai intera):
+     sta ferma in basso su due righe, sale ed esce verso l'alto con lo scorrimento, col fondo scuro delle etichette */
+  .s-gambe .gb-scale{
+    left:var(--pad); top:auto; bottom:calc(7svh + env(safe-area-inset-bottom,0px)); max-width:calc(100% - 2 * var(--pad) - 20px);
+    white-space:normal; font-size:min(11.5vw,64px); line-height:.94; text-shadow:none;
+    padding:12px 16px 14px; background:rgba(6,5,5,.62); border-left:2px solid var(--anima);
+    transform:translate3d(0, calc((1 - min(1, var(--sc) * 5)) * 28px - (1 - min(1, (1 - var(--sc)) * 5)) * 28px), 0);
+    opacity:min(1, calc(var(--sc) * 5), calc((1 - var(--sc)) * 5));
+  }
   .s-gambe .gb-finale{font-size:min(13vw,72px)}
 }
 

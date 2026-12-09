@@ -96,7 +96,17 @@
 
 /* ---------- telefono: una colonna, scena più corta ---------- */
 @media (max-width:819px), (pointer:coarse) and (max-width:1024px){
-  .s-energia{height:220vh}
+  .s-energia{height:300vh}
+  /* sul telefono le due figure non scorrono una sull'altra (la schiena finiva dietro il testo): si danno il cambio
+     nello stesso posto, il busto sale appena e si spegne, la schiena sale appena e si accende */
+  .s-energia .e-busto{
+    transform:translate(-50%,calc(-50% - var(--x) * 10cqh)) scale(calc(1.08 - var(--h) * .08));
+    opacity:clamp(0,calc(1 - var(--x) * 1.6),1);
+  }
+  .s-energia .e-schiena{
+    transform:translate(-50%,calc(-50% + (1 - var(--x)) * 10cqh)) scale(calc(1 + var(--z) * .06));
+    opacity:calc(clamp(0,calc(var(--x) * 1.6 - .6),1) * (1 - var(--z) * .8));
+  }
   .s-energia .e-palco{grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,46fr) minmax(0,54fr); gap:12px; padding:calc(51px + 8px) var(--pad) 16px}
   .s-energia .e-testi{align-self:stretch}
   .s-energia .e-t1,.s-energia .e-t2{top:0; max-width:none}

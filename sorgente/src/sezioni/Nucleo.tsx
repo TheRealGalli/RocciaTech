@@ -81,48 +81,49 @@ const DATI: Dato[] = [
 ]
 
 /* Telefono (deciso al caricamento, come in App): Energia non c'è, quindi il Nucleo racconta da solo la sede.
-   Scena di 300vh (200vh di scorrimento): ogni schermata una idea. Busto e «una sede esagonale» → zoom dentro → titolo →
-   il modulo entra (3,8 kWh) → camminare (7 ore) → volare (il lampo) → «× 200» → le tre frasi, una sotto l'altra.
+   Scena di 600svh (500 di scorrimento): ogni schermata una idea, con il tempo di leggerla. Busto e «una sede esagonale» →
+   zoom dentro → titolo → il modulo entra (3,8 kWh) → camminare (7 ore) → volare (il lampo) → «× 200» →
+   le tre frasi, una per volta nello stesso posto (l'ultima resta, con la sede accesa).
    Al tocco, mentre il modulo è in scena: tocchi la sede e il modulo esce (la sede resta vuota), tocchi ancora e rientra. */
 const TEL = matchMedia('(max-width: 820px)').matches
-const VT = 200
+const VT = 500
 const u = (a: number, b: number): Tratto => [a / VT, b / VT]
 const T_TEL: typeof T = {
-  emerge: u(0, 10), centra: u(6, 32), zoom: u(6, 44),
-  sciogli: u(41, 50), cambio: u(40, 50),
-  tit1: 44 / VT, tit2: 50 / VT, titVia: u(70, 78),
-  stringe: u(72, 86), tela: u(76, 84), entra: u(78, 92), trama: u(76, 92),
-  oggi: u(84, 90), oggiVia: u(128, 134),
-  cammina: u(108, 130),
+  emerge: u(0, 16), centra: u(28, 80), zoom: u(28, 104),
+  sciogli: u(96, 114), cambio: u(94, 114),
+  tit1: 104 / VT, tit2: 120 / VT, titVia: u(152, 166),
+  stringe: u(154, 182), tela: u(162, 178), entra: u(166, 192), trama: u(162, 192),
+  oggi: u(178, 190), oggiVia: u(298, 308),
+  cammina: u(248, 292),
   colpi: [9, 9, 9], ritorno: [9, 9.1],
-  nucleo: u(132, 138), ricarica: u(132, 140), lampo: 142 / VT,
-  abbassa: u(156, 164), x200: u(158, 164), x200Via: u(176, 181),
-  frasi: [178 / VT, 183 / VT, 188 / VT], riempie: u(183, 191), acceso: u(188, 197),
+  nucleo: u(306, 316), ricarica: u(306, 320), lampo: 328 / VT,
+  abbassa: u(364, 378), x200: u(370, 382), x200Via: u(396, 406),
+  frasi: [406 / VT, 440 / VT, 474 / VT], riempie: u(440, 458), acceso: u(478, 494),
 }
-const APRI = u(2, 8), APRI_VIA = u(22, 28)       // la didascalia sul busto
+const APRI = u(4, 14), APRI_VIA = u(38, 50)       // la didascalia sul busto
 const DATI_TEL: Dato[] = [
   {
-    lato: 'sx', y: 0.38, dentro: u(86, 92), fuori: u(106, 111),
-    occhio: 'Oggi · Modulo di energia', circa: false, cifra: '3,8 kWh', cifraDa: 87 / VT,
+    lato: 'sx', y: 0.38, dentro: u(184, 196), fuori: u(232, 242),
+    occhio: 'Oggi · Modulo di energia', circa: false, cifra: '3,8 kWh', cifraDa: 186 / VT,
     righe: [
-      { testo: 'Nella sede del petto, collegato e pieno.', da: 92 / VT },
-      { testo: 'celle a 380 Wh/kg · 10 kg', da: 97 / VT, nota: true },
+      { testo: 'Nella sede del petto, collegato e pieno.', da: 198 / VT },
+      { testo: 'celle a 380 Wh/kg · 10 kg', da: 208 / VT, nota: true },
     ],
   },
   {
-    lato: 'dx', y: 0.52, dentro: u(110, 115), fuori: u(128, 133),
-    occhio: 'Camminare · 0,5\u00a0kW', circa: true, cifra: '7 ore', cifraDa: 111 / VT,
+    lato: 'dx', y: 0.52, dentro: u(244, 256), fuori: u(292, 302),
+    occhio: 'Camminare · 0,5\u00a0kW', circa: true, cifra: '7 ore', cifraDa: 246 / VT,
     righe: [
-      { testo: 'di cammino per modulo.', da: 115 / VT },
-      { testo: 'Con le due batterie sulla schiena: tre moduli. Circa venti ore.', da: 120 / VT },
+      { testo: 'di cammino per modulo.', da: 256 / VT },
+      { testo: 'Con le due batterie sulla schiena: tre moduli. Circa venti ore.', da: 268 / VT },
     ],
   },
   {
-    lato: 'dx', y: 0.44, dentro: u(134, 139), fuori: u(154, 159),
+    lato: 'dx', y: 0.44, dentro: u(308, 320), fuori: u(358, 368),
     occhio: 'Volo e colpi a distanza', circa: true, cifra: 'due minuti', cifraDa: T_TEL.lampo,
     righe: [
-      { testo: 'Volare, o colpire a distanza: circa 100\u00a0kW.', da: 135 / VT },
-      { testo: 'e lo stesso modulo è vuoto.', da: 148 / VT },
+      { testo: 'Volare, o colpire a distanza: circa 100\u00a0kW.', da: 310 / VT },
+      { testo: 'e lo stesso modulo è vuoto.', da: 342 / VT },
     ],
   },
 ]
@@ -360,10 +361,10 @@ type Tela = {
 function preparaTela(cv: HTMLCanvasElement, z: Tela) {
   const { W, H } = z
   if (!W || !H) return
-  const dpr = Math.min(devicePixelRatio || 1, 1.5)
+  const dpr = Math.min(devicePixelRatio || 1, W < 820 ? 1.25 : 1.5)   // telefono: tela a tutto schermo, densità al massimo 1,25
   const pw = Math.round(W * dpr), ph = Math.round(H * dpr)
   if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph }
-  const fs = W < 820 ? 11 : lim(W / 140, 12, 16)
+  const fs = W < 820 ? 13 : lim(W / 140, 12, 16)      // telefono: griglia più rada (un terzo di celle in meno)
   let cw = Math.max(4, Math.round(fs * 0.62 * dpr)), ch = Math.max(6, Math.round(fs * 1.2 * dpr))
   z.font = `500 ${Math.round(fs * dpr)}px "JetBrains Mono", ui-monospace, monospace`
   z.righe = null
@@ -891,7 +892,8 @@ function Scena() {
       const via = dolce(tratto(t, TT.sciogli[0], TT.sciogli[1]))
       const opa = e * 0.92 * (1 - via)
       cv.style.opacity = opa.toFixed(3)
-      if (opa <= 0.002 || t > TT.sciogli[1]) liberaTela(cv, z)
+      // telefono: la tela resta (è invisibile): liberarla e rifarla tornando indietro costava uno scatto
+      if (opa <= 0.002 || t > TT.sciogli[1]) { if (!TEL) liberaTela(cv, z) }
       else {
         if (!z.pronta) preparaTela(cv, z)
         if (z.pronta) {
@@ -928,7 +930,7 @@ function Scena() {
       const sc = (k / kFine) * (1 + (Hw2 / Hw - 1) * m)
       sv.style.opacity = cambio.toFixed(3)
       sv.style.transform = `translate(-50%, -50%) translate(0, ${((cy2 - cy) * m).toFixed(1)}px) scale(${sc.toFixed(4)})`
-      if (cambio > 0 || (TEL && t > TT.cambio[0] - w(12))) {   // telefono: la tela nasce un po' prima, ancora invisibile
+      if (cambio > 0 || TEL) {   // telefono: la tela nasce subito (a pagina ferma, vedi sotto), ancora invisibile: niente scatto a metà zoom
         const d = sd.current
         if (!d.pronta) {
           const lato = Math.min(2048, Math.round(Hw * 1.08 * Math.min(devicePixelRatio || 1, 1.5)))
@@ -1027,7 +1029,7 @@ function Scena() {
     frasi.current.forEach((el, i) => {
       if (!el) return
       const a = F[i], b = F[i + 1] ?? 2
-      const dentro = dolce(tratto(t, a, a + w(8))), fuori = TEL ? 0 : dolce(tratto(t, b - w(8), b))   // telefono: restano, una sotto l'altra
+      const dentro = dolce(tratto(t, a, a + w(8))), fuori = dolce(tratto(t, b - w(8), b))
       el.style.opacity = (dentro * (1 - fuori)).toFixed(3)
       el.style.transform = `translateY(${((1 - dentro) * 14 - fuori * 14).toFixed(1)}px)`
     })
@@ -1055,11 +1057,13 @@ function Scena() {
       let cy2 = 51 + (H - 51) / 2
       const ala = (W - Hw2) / 2 - pad - gap
       const col = tel || ala < 250
-      let giu = 0
+      let giu = 0, giuT = 0
       if (col) {
         Hw2 = Math.min(W * 0.84, (H * 0.4) / R3, Hw)
         cy2 = 51 + 58 + (Hw2 * R3) / 2                       // sopra l'esagono c'è il cartellino
         giu = cy2 + (Hw2 * R3) / 2 + (TEL ? 46 : 22)         // telefono: sotto l'esagono c'è la riga del tocco
+        // telefono: su schermi alti l'insieme (cartellino, esagono, dato) scende verso il centro, niente vuoto in fondo
+        if (TEL) { giuT = Math.max(0, (H - giu - 230) * 0.42); cy2 += giuT; giu += giuT }
       }
       mis.current = { S, Hw, W, H, cy, Hw2, cy2, col }
       p.classList.toggle('colonna', col)
@@ -1070,7 +1074,7 @@ function Scena() {
       p.style.setProperty('--cy2', `${cy2}px`)
       p.style.setProperty('--ala', `${Math.max(ala, 0)}px`)
       p.style.setProperty('--giu', `${giu}px`)
-      p.style.setProperty('--cart', `${col ? 51 + 14 : cy2 - (Hw2 * R3) / 2 - 54}px`)
+      p.style.setProperty('--cart', `${col ? 51 + 14 + giuT : cy2 - (Hw2 * R3) / 2 - 54}px`)
       // I fili: dal bordo interno di ogni dato al bordo dell'esagono, alla sua altezza
       DD.forEach((d, i) => {
         const f = dati.current[i].filo; if (!f) return
@@ -1090,6 +1094,8 @@ function Scena() {
       aggiorna(st.current.t)
     }
     misura()
+    // telefono: la tela della sede si prepara in un momento di quiete, molto prima che serva
+    if (TEL) dopo(() => aggiorna(st.current.t))
     addEventListener('resize', misura)
     document.fonts?.ready.then(() => { ultima = ''; misura() })   // i caratteri sono arrivati: trama e atlante si rifanno
     return () => removeEventListener('resize', misura)

@@ -59,13 +59,16 @@ export default function App() {
 
       <main>
         {TELEFONO ? (
-          /* Telefono: sei sezioni, senza la vista da dentro l'elmo. */
+          /* Telefono: nove sezioni, senza Energia (la sede la racconta il Nucleo) e senza la vista da dentro l'elmo. */
           <>
             <Apertura />
+            <Viste />
             <Elmo />
             <Strati />
             <Braccia />
             <Micro />
+            <Gambe />
+            <Corredo />
             <Nucleo />
           </>
         ) : (

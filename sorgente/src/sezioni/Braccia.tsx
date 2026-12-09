@@ -25,11 +25,11 @@ const BUIO = 0.78                   // dopo questa soglia niente più eventi sul
 const CAMPO_DA = 0.26, CAMPO_A = 0.85   // fuori da qui il campo ASCII non gira
 
 /* ---------- Telefono (≤ 820px, deciso al caricamento come in App.tsx) ----------
-   Scena di 300vh, senza il braccio: la mano è già in salita, poi una frase per schermata e un uso alla volta.
+   Scena di 360vh, senza il braccio: la mano è già in salita, poi una frase per schermata e un uso alla volta.
    Il tempo del telefono (tp) si traduce nel tempo della scena larga (t) con una mappa a tratti: così campo ASCII,
    soglie e buio restano quelli di sempre, solo più vicini. Al dito: toccando il palmo parte un colpo. */
 const TEL = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 820px)').matches && !fermo
-const MAPPA: [number, number][] = [[0, 0.27], [0.12, 0.32], [0.30, 0.328], [0.48, 0.466], [0.66, 0.606], [0.86, 0.776], [0.95, 0.94], [1, 0.95]]
+const MAPPA: [number, number][] = [[0, 0.27], [0.10, 0.32], [0.30, 0.328], [0.47, 0.466], [0.64, 0.606], [0.83, 0.776], [0.93, 0.94], [1, 0.95]]
 const mappa = (tp: number) => {
   for (let k = 1; k < MAPPA.length; k++) {
     const [a, x] = MAPPA[k - 1], [b, y] = MAPPA[k]
@@ -39,13 +39,14 @@ const mappa = (tp: number) => {
 }
 // schermate del telefono: [entra da, entra a, esce da, esce a] in tempo del telefono
 const SCHERMATE: [number, number, number, number][] = [
-  [-1, 0, 0.14, 0.18],        // Nel palmo, il propulsore principale
-  [0.18, 0.24, 0.27, 0.30],   // Non serve a volare. Serve a colpire.
-  [0.30, 0.34, 0.45, 0.48],   // Scarica
-  [0.48, 0.52, 0.63, 0.66],   // Colpisce
-  [0.66, 0.70, 0.84, 0.87],   // Accende l'aria
+  [-1, 0, 0.10, 0.135],        // Nel palmo, l'emettitore
+  [0.135, 0.19, 0.265, 0.30],  // Non serve a volare. Serve a colpire.
+  [0.30, 0.34, 0.435, 0.47],   // Scarica
+  [0.47, 0.51, 0.605, 0.64],   // Colpisce
+  [0.64, 0.68, 0.795, 0.83],   // Accende l'aria
 ]
-const INVITO: [number, number] = [0.06, 0.84]   // quando si vede «Tocca il palmo» (tempo del telefono)
+const INVITO: [number, number] = [0.06, 0.81]   // quando si vede l'anello che invita al tocco (tempo del telefono)
+const INVITO_SCRITTA = 0.28                     // la scritta «Tocca il palmo» resta solo nelle prime due schermate
 /* colpi al tocco: un globo azzurro in caratteri parte dal palmo, con una scia breve */
 const DUR_COLPO = 720, MAX_COLPI = 4
 
@@ -395,9 +396,9 @@ export default function Braccia() {
 
     // dove sta il disco: stesse regole del CSS di .b-mano (salita con --m)
     const m = dolce(tratto(t, 0.2, 0.3)), sc = 0.72 + 0.28 * m
-    const S = (stretto ? Math.min(1.18 * W, 0.64 * H) : Math.min(0.92 * H, 0.62 * W)) * sc
+    const S = (stretto ? Math.min(1.18 * W, (TEL ? 0.58 : 0.64) * H) : Math.min(0.92 * H, 0.62 * W)) * sc
     const cx = (stretto ? 0.5 : 0.7) * W
-    const cy = (stretto ? 0.72 : 0.53) * H + (1 - m) * 0.75 * H
+    const cy = (stretto ? (TEL ? 0.74 : 0.72) : 0.53) * H + (1 - m) * 0.75 * H
     const Rmax = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) * 1.02
     const r0 = 0.09 * S, diag = Math.hypot(W, H)
 
@@ -694,7 +695,9 @@ export default function Braccia() {
         n.style.setProperty('--e', ent.toFixed(4)); n.style.setProperty('--u', usc.toFixed(4))
         n.style.visibility = ent > 0 && usc < 1 ? 'visible' : 'hidden'
       })
-      el.style.setProperty('--inv', (tratto(tv, INVITO[0], INVITO[0] + 0.04) * (1 - tratto(tv, INVITO[1] - 0.03, INVITO[1]))).toFixed(3))
+      const inv = tratto(tv, INVITO[0], INVITO[0] + 0.04)
+      el.style.setProperty('--inv', (inv * (1 - tratto(tv, INVITO[1] - 0.03, INVITO[1]))).toFixed(3))
+      el.style.setProperty('--invs', (inv * (1 - tratto(tv, INVITO_SCRITTA - 0.03, INVITO_SCRITTA))).toFixed(3))
       t = mappa(tv)
     }
     const s = stato.current
