@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import Ascii from '../Ascii'
 import Voce, { type Vita } from '../Voce'
 import { useAvanza, tratto, dolce, fermo, tocco, img } from '../roccia'
@@ -95,14 +95,42 @@ function AperturaLarga() {
   )
 }
 
+/* Avanzamento stabile della scena ferma. useAvanza dà t calcolato su innerHeight, che su Safari cambia quando la barra
+   degli indirizzi entra o esce (t farebbe un salto). Qui t si riporta all'altezza della scena (100svh), che non cambia:
+   s = t·(alto − innerHeight) è lo scorrimento dentro la sezione, e t stabile = s / (alto − H).
+   Le misure si leggono solo quando qualcosa cambia davvero misura (ResizeObserver, resize), mai nel giro di useAvanza:
+   così lì non si forza nessun layout. Con la barra nascosta l'ultimo tratto (innerHeight − H) non arriva: le linee
+   del tempo finiscono prima del 0,92. */
+function useMisure(sez: RefObject<HTMLElement | null>, scena: RefObject<HTMLElement | null>) {
+  const m = useRef({ cima: 0, alto: 1, H: 1, IH: 1 })
+  useEffect(() => {
+    const s = sez.current, sc = scena.current; if (!s || !sc) return
+    const leggi = () => {
+      const x = m.current
+      x.cima = s.getBoundingClientRect().top + scrollY; x.alto = s.offsetHeight; x.H = sc.clientHeight || innerHeight; x.IH = innerHeight
+    }
+    leggi()
+    const ro = new ResizeObserver(leggi); ro.observe(s); ro.observe(sc); if (s.parentElement) ro.observe(s.parentElement)
+    addEventListener('resize', leggi)
+    return () => { ro.disconnect(); removeEventListener('resize', leggi) }
+  }, [sez, scena])
+  return (tr: number) => {
+    const x = m.current
+    if (tr <= 0) return 0
+    if (tr >= 1) return Math.min(Math.max((scrollY - x.cima) / Math.max(x.alto - x.H, 1), 0), 1)   // una volta sola, al bordo
+    return Math.min(tr * Math.max(x.alto - x.IH, 1) / Math.max(x.alto - x.H, 1), 1)
+  }
+}
+
 /* ================= telefono =================
-   Una scena ferma corta in tre tempi, una idea per schermata:
+   Una scena ferma corta in tre battute, guidata solo dallo scorrimento, una idea per schermata:
    1 · il nome: FANTERIA 01 gigante, l'armatura intera (compare in ASCII e si risolve nella foto).
    2 · di che cosa è fatta: una linea ambra scende sulla figura e sotto di lei l'armatura si apre (foto «esploso»).
    3 · come si muove: la linea scende di nuovo e l'armatura si mette in cammino (foto «scia»).
    Le foto non si sovrappongono mai: la vecchia è tagliata sotto la linea, la nuova sopra (solo clip-path).
-   Al dito: trascinando di lato la figura gira su se stessa (inclinazione 3D), lasciandola torna dritta.
-   Lo scorrimento verticale resta libero (touch-action: pan-y): il gesto vale solo se è orizzontale. */
+   Misure stabili: foto e titolo dipendono solo dalla larghezza (con un tetto in svh per gli schermi bassissimi),
+   e l'avanzamento si calcola sull'altezza della scena (100svh), non su innerHeight: quando la barra degli indirizzi
+   di Safari entra o esce non cambia nulla. */
 const TEMPI = [
   { k: 'Di che cosa è fatta', h: 'Placche e tuta\ndi grafene.', p: 'Le placche sembrano ferro: sono leggere e più dure dell’acciaio. Sotto, una maglia che si piega come un tessuto e non si taglia.' },
   { k: 'Come si muove', h: 'Cammina.\nNon vola.', p: 'Motori alle giunture. Nei palmi, spinte brevi: frenano, raddrizzano, danno peso a un colpo.' },
@@ -118,32 +146,45 @@ const FOTO_TEL = [
   { nome: 'esploso', alt: 'Fanteria 01 aperta: le placche staccate attorno alla tuta nera' },
   { nome: 'scia', alt: 'Fanteria 01 in cammino, con una scia di fumo viola alle spalle' },
 ] as const
+// nascosta = tagliata quasi tutta: resta un filo trasparente in vista, così la foto è già dipinta quando la linea la scopre
+const VIA = 'inset(0 0 99.8% 0)'
 
 function AperturaTel() {
   const ref = useRef<HTMLElement>(null)
-  const fig = useRef<HTMLDivElement>(null)
+  const scena = useRef<HTMLDivElement>(null)
   const strati = useRef<(HTMLDivElement | null)[]>([])
   const tagli = useRef<string[]>([])
+  const ultimo = useRef(-1)
+  // l'ASCII serve solo all'arrivo: quando la figura intera è tutta coperta dalla prima linea, diventa una foto semplice,
+  // così tornando indietro c'è già (niente nuova scansione, niente vuoto)
+  const [ascii, setAscii] = useState(!fermo)
+  const asciiVivo = useRef(ascii)
 
   const taglia = (k: number, cp: string) => {
     const el = strati.current[k]
     if (el && tagli.current[k] !== cp) { tagli.current[k] = cp; el.style.clipPath = cp }
   }
 
-  useAvanza(ref, 'scena', (t, el) => {
+  const tScena = useMisure(ref, scena)
+
+  useAvanza(ref, 'scena', (tr, el) => {
     if (fermo) return
+    // avanzamento sull'altezza stabile della scena (100svh), non su innerHeight che cambia con la barra di Safari
+    const t = tScena(tr)
+    if (Math.abs(t - ultimo.current) < 0.0004) return
+    ultimo.current = t
     const s = el.style
     s.setProperty('--c', (1 - tratto(t, 0, 0.05)).toFixed(3))                        // invito a scorrere
     s.setProperty('--ti', dolce(tratto(t, ...TT.titolo)).toFixed(4))                  // titolo che esce
-    s.setProperty('--z', dolce(tratto(t, 0.05, 1)).toFixed(4))                         // la figura si avvicina piano
+    s.setProperty('--z', dolce(tratto(t, 0.05, 0.9)).toFixed(4))                       // la figura si avvicina piano
     // linee: q = posizione della linea (0 in cima, 1 in fondo alla figura)
     const q = TT.passa.map(([a, b]) => tratto(t, a, b))
     // strato 0 (intera): resta sotto la prima linea; strato 1 (esploso): tra la prima e la seconda; strato 2 (scia): sopra la seconda
     // la foto occupa il 6%…94% dello strato: la linea in q cade al (6 + 88·q)% della sua altezza
     const sopra = (x: number) => (6 + 88 * x).toFixed(2) + '%', sotto = (x: number) => (94 - 88 * x).toFixed(2) + '%'
-    taglia(0, q[0] <= 0 ? 'none' : q[0] >= 1 ? 'inset(0 0 100% 0)' : `inset(${sopra(q[0])} 0 0 0)`)
-    taglia(1, q[0] <= 0 || q[1] >= 1 ? 'inset(0 0 100% 0)' : q[1] <= 0 ? (q[0] >= 1 ? 'none' : `inset(0 0 ${sotto(q[0])} 0)`) : `inset(${sopra(q[1])} 0 0 0)`)
-    taglia(2, q[1] <= 0 ? 'inset(0 0 100% 0)' : q[1] >= 1 ? 'none' : `inset(0 0 ${sotto(q[1])} 0)`)
+    taglia(0, q[0] <= 0 ? 'none' : q[0] >= 1 ? VIA : `inset(${sopra(q[0])} 0 0 0)`)
+    taglia(1, q[0] <= 0 || q[1] >= 1 ? VIA : q[1] <= 0 ? (q[0] >= 1 ? 'none' : `inset(0 0 ${sotto(q[0])} 0)`) : `inset(${sopra(q[1])} 0 0 0)`)
+    taglia(2, q[1] <= 0 ? VIA : q[1] >= 1 ? 'none' : `inset(0 0 ${sotto(q[1])} 0)`)
     const attiva = q[1] > 0 && q[1] < 1 ? q[1] : q[0] > 0 && q[0] < 1 ? q[0] : -1
     s.setProperty('--ly', attiva < 0 ? '0' : attiva.toFixed(4))
     s.setProperty('--lo', attiva < 0 ? '0' : '1')
@@ -152,58 +193,27 @@ function AperturaTel() {
       const d = dolce(tratto(t, a, b)), f = dolce(tratto(t, c, d0))
       s.setProperty(`--e${k}`, d.toFixed(3)); s.setProperty(`--x${k}`, f.toFixed(3))
     })
+    if (asciiVivo.current && q[0] >= 1) { asciiVivo.current = false; setAscii(false) }   // una volta sola, a figura coperta
   })
 
-  // al dito: inclinazione orizzontale della figura
-  useEffect(() => {
-    const f = fig.current, sez = ref.current; if (!f || !sez || fermo) return
-    let x0 = 0, y0 = 0, id = -1, oriz = false, via = false
-    const giu = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return
-      id = e.pointerId; x0 = e.clientX; y0 = e.clientY; oriz = false; via = false
-    }
-    const muovi = (e: PointerEvent) => {
-      if (e.pointerId !== id || via) return
-      const dx = e.clientX - x0, dy = e.clientY - y0
-      if (!oriz) {
-        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { via = true; return }   // è uno scorrimento: non è nostro
-        if (Math.abs(dx) < 8) return
-        oriz = true; f.classList.add('apt-presa'); sez.classList.add('apt-usata')
-      }
-      const r = Math.max(-1, Math.min(1, dx / (f.clientWidth * 0.55)))
-      f.style.setProperty('--ry', (r * 38).toFixed(2) + 'deg'); f.style.setProperty('--rx', r.toFixed(3))
-    }
-    const su = (e: PointerEvent) => {
-      if (e.pointerId !== id) return
-      id = -1
-      if (oriz) { f.classList.remove('apt-presa'); f.style.setProperty('--ry', '0deg'); f.style.setProperty('--rx', '0') }
-    }
-    f.addEventListener('pointerdown', giu); f.addEventListener('pointermove', muovi)
-    f.addEventListener('pointerup', su); f.addEventListener('pointercancel', su)
-    return () => {
-      f.removeEventListener('pointerdown', giu); f.removeEventListener('pointermove', muovi)
-      f.removeEventListener('pointerup', su); f.removeEventListener('pointercancel', su)
-    }
-  }, [])
-
+  const ALT0 = 'Fanteria 01, figura intera con mantello rosso e mano sinistra alzata'
   return (
     <section className="s-apertura s-apertura--tel" id="top" ref={ref} aria-label="Fanteria 01, l’armatura del King">
-      <div className="apt-scena">
+      <div className="apt-scena" ref={scena}>
         <div className="apt-bagliore" aria-hidden="true" />
 
-        <div className="apt-figura" ref={fig}>
-          <div className="apt-gira">
-            <div className="apt-strato" ref={n => { strati.current[0] = n }}>
-              <Ascii src={img('intera')} alt="Fanteria 01, figura intera con mantello rosso e mano sinistra alzata" proporzione={864 / 1152} />
-            </div>
-            {FOTO_TEL.map((f, k) => (
-              <div key={f.nome} className="apt-strato apt-strato--foto" ref={n => { strati.current[k + 1] = n }}>
-                <img src={img(f.nome)} width={864} height={1152} alt={f.alt} loading="lazy" decoding="async" draggable={false} />
-              </div>
-            ))}
-            <i className="apt-linea" aria-hidden="true" />
+        <div className="apt-figura">
+          <div className="apt-strato" ref={n => { strati.current[0] = n }}>
+            {ascii
+              ? <Ascii src={img('intera')} alt={ALT0} proporzione={864 / 1152} />
+              : <img className="apt-foto" src={img('intera')} width={864} height={1152} alt={ALT0} decoding="async" draggable={false} />}
           </div>
-          <span className="apt-invito" aria-hidden="true"><b>‹</b> Trascina <b>›</b></span>
+          {FOTO_TEL.map((f, k) => (
+            <div key={f.nome} className="apt-strato apt-strato--foto" ref={n => { strati.current[k + 1] = n }}>
+              <img className="apt-foto" src={img(f.nome)} width={864} height={1152} alt={f.alt} loading="eager" decoding="async" draggable={false} />
+            </div>
+          ))}
+          <i className="apt-linea" aria-hidden="true" />
         </div>
 
         <header className="apt-testa">

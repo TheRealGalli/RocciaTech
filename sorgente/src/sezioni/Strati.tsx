@@ -106,7 +106,11 @@ export default function Strati() {
    280vh. Schermata 1: sotto, la tuta. Schermata 2: una linea ambra verticale passa da sinistra a destra e sopra la tuta
    compaiono le placche (attorno alla linea le foto diventano caratteri). Schermata 3: «Sembra ferro. È grafene.»,
    poi lo zoom sul petto, le tre qualità e la sede esagonale.
-   Al dito: trascinando di lato si sposta la linea (a sinistra le placche, a destra la tuta); lasciando, torna dov'era. */
+   Al dito (solo nella fascia della figura, il resto dello schermo scorre come sempre): trascinando di lato la linea si
+   sposta di quanto si sposta il dito, senza salti. Lasciata, resta dov'è; quando si riprende a scorrere torna a poco a
+   poco su quella dello scorrimento (in RIENTRO di avanzamento), così non salta mai.
+   Preparazione: a due schermi di distanza le foto si scaricano, si decodificano fuori dal filo principale
+   (createImageBitmap), si campionano e la tela fa il suo primo disegno; quando la sezione entra è già tutto pronto. */
 const SB_TEL = 9                 // semi-fascia di dissolvenza, in % della larghezza del palco
 const MAX_CELLE_TEL = 2600
 const SCAN_TEL: [number, number] = [0.27, 0.55]   // la linea attraversa il palco in questo tratto di t
@@ -115,32 +119,40 @@ const PASSI_TEL: [number, number, number, number][] = [   // schermate: entra da
   [0.27, 0.33, 0.52, 0.57],
   [0.57, 0.62, 2, 3],
 ]
+const RIENTRO = 0.07             // avanzamento di scorrimento in cui la linea lasciata dal dito torna su quella dello scorrimento
+const vicino = (fn: () => void, el: Element) => {   // chiama fn una volta, quando el è a due schermi di distanza
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); fn() } },
+    { rootMargin: '200% 0px 200% 0px' })
+  io.observe(el)
+  return () => io.disconnect()
+}
 
 function StratiTel() {
   const ref = useRef<HTMLElement>(null)
   const palco = useRef<HTMLDivElement>(null)
+  const presa = useRef<HTMLDivElement>(null)
   const tela = useRef<HTMLCanvasElement>(null)
   const fotoTuta = useRef<HTMLImageElement>(null)
   const fotoArm = useRef<HTMLImageElement>(null)
   const passi = useRef<(HTMLDivElement | null)[]>([])
-  // linea: scr = dove la vuole lo scorrimento; dito = dove la tiene il dito (null = libero); x = dove sta adesso (in %)
-  const linea = useRef({ scr: -6, dito: null as number | null, x: -6, da: -6, t0: 0, giro: 0, usato: false,
+  const scritto = useRef<string[]>([])   // ultimo stato scritto su ogni schermata: si riscrive solo se cambia
+  /* linea: scr = dove la vuole lo scorrimento; x = dove sta adesso (in %); dito = il dito la tiene;
+     off = scarto lasciato dal dito rispetto allo scorrimento, che si consuma scorrendo (via = quanto si è scorso da tRel) */
+  const linea = useRef({ scr: -6, x: -6, t: 0, dito: false, off: 0, tRel: 0, via: 0, usato: false, pieno: 'tuta',
     disegna: (_x: number) => {} })
 
   const posa = (x: number) => {
     const L = linea.current
     if (Math.abs(x - L.x) < 0.05) return
     L.x = x
-    ref.current?.style.setProperty('--sx', x.toFixed(2))
+    const el = ref.current
+    if (!el) return
+    el.style.setProperty('--sx', x.toFixed(2))
+    // a linea tutta di lato una sola foto è visibile: l'altra si nasconde e la maschera si toglie (niente maschere da ridipingere
+    // durante lo zoom e la linea sulla sede)
+    const pieno = x <= -6 ? 'tuta' : x >= 106 ? 'arm' : ''
+    if (pieno !== L.pieno) { L.pieno = pieno; if (pieno) el.dataset.pieno = pieno; else delete el.dataset.pieno }
     L.disegna(x)
-  }
-  // lasciato il dito, la linea torna dove la vuole lo scorrimento (un giro di rAF solo per il ritorno)
-  const ritorna = () => {
-    const L = linea.current
-    L.giro = 0
-    const u = dolce(lim((performance.now() - L.t0) / 650))
-    posa(L.da + (L.scr - L.da) * u)
-    if (u < 1) L.giro = requestAnimationFrame(ritorna)
   }
 
   useAvanza(ref, 'scena', (t, el) => {
@@ -149,7 +161,10 @@ function StratiTel() {
       if (!n) return
       const [a, b, c, d] = PASSI_TEL[k]
       const e = dolce(tratto(t, a, b)), u = dolce(tratto(t, c, d))
-      n.style.setProperty('--e', e.toFixed(4)); n.style.setProperty('--u', u.toFixed(4))
+      const chiave = e.toFixed(3) + u.toFixed(3)
+      if (scritto.current[k] === chiave) return
+      scritto.current[k] = chiave
+      n.style.setProperty('--e', e.toFixed(3)); n.style.setProperty('--u', u.toFixed(3))
       n.style.visibility = e > 0 && u < 1 ? 'visible' : 'hidden'
     })
     s.setProperty('--fb', dolce(tratto(t, 0.63, 0.68)).toFixed(3))   // «Sembra ferro.» si barra
@@ -158,20 +173,29 @@ function StratiTel() {
     s.setProperty('--ln', tratto(t, 0.84, 0.97).toFixed(4))          // linea sulla sede
     s.setProperty('--inv', (tratto(t, 0.6, 0.64)).toFixed(3))        // invito a trascinare, ad armatura intera
     const L = linea.current
+    L.t = t
     L.scr = -6 + tratto(t, SCAN_TEL[0], SCAN_TEL[1]) * 112
-    if (L.dito === null && !L.giro) posa(L.scr)
+    if (L.dito) return
+    if (L.off) {
+      // lo scarto lasciato dal dito si consuma con lo scorrimento (avanti o indietro, mai all'indietro nel tempo)
+      L.via = Math.max(L.via, Math.abs(t - L.tRel))
+      const k = 1 - dolce(lim(L.via / RIENTRO))
+      if (k <= 0) L.off = 0
+      posa(L.scr + L.off * k)
+    } else posa(L.scr)
   })
 
   /* tela: solo la fascia attorno alla linea; si ridisegna solo quando la linea si sposta */
   useEffect(() => {
-    const pal = palco.current!, c = tela.current!, cx = c.getContext('2d')!
+    const sez = ref.current!, pal = palco.current!, c = tela.current!, cx = c.getContext('2d')!
     const it = fotoTuta.current!, ia = fotoArm.current!
     const prova = document.createElement('canvas'), px = prova.getContext('2d', { willReadFrequently: true })!
     let col = 0, rig = 0, cw = 0, ch = 0, W = 0, H = 0, dpr = 1
     let luceT = new Float32Array(0), luceA = new Float32Array(0)
-    let fatto = -999
+    let fatto = -999, misurato = '', vivo = true
+    let fonti: CanvasImageSource[] | null = null   // le due foto già decodificate (ImageBitmap, o le img se non si può)
 
-    const campiona = (im: HTMLImageElement, arm: boolean) => {
+    const campiona = (im: CanvasImageSource, arm: boolean) => {
       prova.width = col; prova.height = rig
       px.clearRect(0, 0, col, rig); px.imageSmoothingQuality = 'high'
       if (arm) px.drawImage(im, OX * (1 - S) / FW * col, (OY * (1 - S) - SU) / FH * rig, S * col, S * rig)
@@ -187,17 +211,25 @@ function StratiTel() {
       return l
     }
 
+    // solo al cambio di misura del palco (che è in svh e larghezza: la barra di Safari non lo tocca)
     const misura = () => {
-      if (!it.complete || !ia.complete || !it.naturalWidth || !ia.naturalWidth) return
+      if (!fonti) return
       const lw = pal.offsetWidth, lh = pal.offsetHeight
       if (!lw || !lh) return
+      const chiave = lw + 'x' + lh
+      if (chiave === misurato) return
+      misurato = chiave
       dpr = Math.min(devicePixelRatio || 1, 1.5)
       W = Math.round(lw * dpr); H = Math.round(lh * dpr); c.width = W; c.height = H
       const py = Math.max(10, Math.sqrt(lw * lh * 9 / (7 * MAX_CELLE_TEL)))
       rig = Math.max(1, Math.floor(lh / py)); col = Math.max(1, Math.floor(lw / (py * 7 / 9)))
       cw = W / col; ch = H / rig
-      try { luceT = campiona(it, false); luceA = campiona(ia, true) }
+      try { luceT = campiona(fonti[0], false); luceA = campiona(fonti[1], true) }
       catch { col = 0; return }
+      ridisegna()
+    }
+    const ridisegna = () => {
+      if (!col) return
       cx.font = `500 ${ch.toFixed(2)}px "JetBrains Mono",ui-monospace,monospace`
       cx.textAlign = 'center'; cx.textBaseline = 'middle'
       fatto = -999; disegna(linea.current.x)
@@ -243,56 +275,73 @@ function StratiTel() {
       cx.globalAlpha = 1
     }
 
+    // a due schermi di distanza: scarica e decodifica le due foto, poi campiona e fa il primo disegno
+    const carica = (im: HTMLImageElement) => im.complete && im.naturalWidth ? Promise.resolve()
+      : new Promise<void>((ok, no) => { im.addEventListener('load', () => ok(), { once: true }); im.addEventListener('error', no, { once: true }) })
+    const prepara = async () => {
+      for (const im of [it, ia]) im.loading = 'eager'
+      try { await Promise.all([carica(it), carica(ia)]) } catch { return }
+      const bm: CanvasImageSource[] = await Promise.all([it, ia].map(im =>
+        typeof createImageBitmap === 'function' ? createImageBitmap(im).catch(() => im) : Promise.resolve(im)))
+      if (!vivo) { bm.forEach(b => { if ('close' in b) b.close() }); return }
+      fonti = bm
+      it.decode?.().catch(() => {}); ia.decode?.().catch(() => {})   // anche le img sullo schermo, prima che servano
+      misura()
+    }
+
     linea.current.disegna = disegna
     const ro = new ResizeObserver(misura)
-    it.addEventListener('load', misura); ia.addEventListener('load', misura)
     ro.observe(pal)
-    document.fonts?.load('500 12px "JetBrains Mono"').then(misura, () => {})
-    const L = linea.current
+    const via = vicino(prepara, sez)
+    document.fonts?.load('500 12px "JetBrains Mono"').then(() => { if (vivo) ridisegna() }, () => {})
     return () => {
-      ro.disconnect(); it.removeEventListener('load', misura); ia.removeEventListener('load', misura)
-      if (L.giro) cancelAnimationFrame(L.giro)
-      L.giro = 0; L.disegna = () => {}
+      vivo = false
+      ro.disconnect(); via()
+      fonti?.forEach(b => { if ('close' in b) b.close() })
+      linea.current.disegna = () => {}
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  /* il dito: solo gesti orizzontali (touch-action: pan-y lascia lo scorrimento verticale al browser) */
+  /* il dito: solo gesti orizzontali, solo nella fascia della figura (touch-action: pan-y lascia lo scorrimento verticale
+     al browser; se il gesto parte in verticale non lo si prende mai). La linea si sposta di quanto si sposta il dito. */
   useEffect(() => {
-    const el = ref.current?.querySelector<HTMLElement>('.stt-scena'), pal = palco.current
-    if (!el || !pal) return
+    const zona = presa.current, pal = palco.current
+    if (!zona || !pal) return
     const L = linea.current
-    let id = -1, x0 = 0, preso = false, fr = 0, ultimaX = 0
-    const dove = (cx: number) => { const R = pal.getBoundingClientRect(); return lim((cx - R.left) / R.width * 100, -6, 106) }
-    const giu = (e: PointerEvent) => { if (id !== -1) return; id = e.pointerId; x0 = e.clientX; preso = false }
+    let id = -1, x0 = 0, y0 = 0, xa = 0, largo = 1, preso = false
+    const giu = (e: PointerEvent) => {
+      if (id !== -1 || !e.isPrimary) return
+      id = e.pointerId; x0 = e.clientX; y0 = e.clientY; preso = false
+    }
     const muovi = (e: PointerEvent) => {
       if (e.pointerId !== id) return
       if (!preso) {
-        if (Math.abs(e.clientX - x0) < 6) return
-        preso = true
-        if (L.giro) { cancelAnimationFrame(L.giro); L.giro = 0 }
-        try { el.setPointerCapture(id) } catch { /* va bene anche senza */ }
+        const dx = Math.abs(e.clientX - x0), dy = Math.abs(e.clientY - y0)
+        if (dy > dx && dy > 8) { id = -1; return }       // è uno scorrimento: lo lascio
+        if (dx < 6) return
+        preso = true; L.dito = true
+        xa = L.x; x0 = e.clientX                         // si parte da dove sta la linea: nessun salto
+        largo = pal.getBoundingClientRect().width || 1
+        try { zona.setPointerCapture(id) } catch { /* va bene anche senza */ }
         if (!L.usato) { L.usato = true; ref.current?.setAttribute('data-usato', '') }
       }
-      ultimaX = e.clientX
-      if (!fr) fr = requestAnimationFrame(() => { fr = 0; L.dito = dove(ultimaX); posa(L.dito) })
+      posa(lim(xa + (e.clientX - x0) / largo * 100, -6, 106))
     }
     const su = (e: PointerEvent) => {
       if (e.pointerId !== id) return
       id = -1
       if (!preso) return
-      preso = false
-      if (fr) { cancelAnimationFrame(fr); fr = 0 }
-      L.dito = null; L.da = L.x; L.t0 = performance.now()
-      if (!L.giro) L.giro = requestAnimationFrame(ritorna)
+      preso = false; L.dito = false
+      L.off = L.x - L.scr; L.tRel = L.t; L.via = 0
     }
-    el.addEventListener('pointerdown', giu)
-    el.addEventListener('pointermove', muovi)
-    el.addEventListener('pointerup', su)
-    el.addEventListener('pointercancel', su)
+    zona.addEventListener('pointerdown', giu)
+    zona.addEventListener('pointermove', muovi)
+    zona.addEventListener('pointerup', su)
+    zona.addEventListener('pointercancel', su)
     return () => {
-      el.removeEventListener('pointerdown', giu); el.removeEventListener('pointermove', muovi)
-      el.removeEventListener('pointerup', su); el.removeEventListener('pointercancel', su)
-      if (fr) cancelAnimationFrame(fr)
+      zona.removeEventListener('pointerdown', giu); zona.removeEventListener('pointermove', muovi)
+      zona.removeEventListener('pointerup', su); zona.removeEventListener('pointercancel', su)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -300,7 +349,7 @@ function StratiTel() {
   const altTuta = 'La tuta nera in fibra di grafene, a trama esagonale, su un manichino'
   const altArm = "L'armatura completa sopra la tuta: elmo, placche, mantello rosso e la sede esagonale al centro del petto"
   return (
-    <section ref={ref} className="s-strati is-tel" id="strati">
+    <section ref={ref} className="s-strati is-tel" id="strati" data-pieno="tuta">
       <div className="st-scena stt-scena">
         <Trama />
         <div className="stt-parola" aria-hidden="true"><span>Grafene</span></div>
@@ -318,6 +367,7 @@ function StratiTel() {
           <canvas ref={tela} className="st-tela" aria-hidden="true" />
         </div>
 
+        <div className="stt-presa" ref={presa} aria-hidden="true" />
         <p className="stt-invito" aria-hidden="true"><i>←</i> Trascina <i>→</i></p>
         <div className="stt-ombra" aria-hidden="true" />
 
@@ -329,7 +379,7 @@ function StratiTel() {
           </div>
           <div className="stt-passo stt-p2" ref={n => { passi.current[1] = n }}>
             <span className="eyebrow">Secondo strato</span>
-            <h3 className="stt-gran">Sopra, le placche.</h3>
+            <h3 className="stt-gran"><span>Sopra,</span> <span>le placche.</span></h3>
             <p className="stt-corpo">Giunzioni tagliate a macchina.</p>
           </div>
           <div className="stt-passo stt-p3" ref={n => { passi.current[2] = n }}>

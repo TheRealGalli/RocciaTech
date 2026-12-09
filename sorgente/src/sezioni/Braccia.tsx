@@ -376,6 +376,9 @@ export default function Braccia() {
       if (C.sporco && C.g) { C.g.clearRect(0, 0, C.W, C.H); C.sporco = false }
       return
     }
+    // telefono: a schermo fermo, finiti colpi ed eventi, la tela resta com'è e il giro si ferma
+    // (riparte con lo scorrimento, da useAvanza, o con un tocco sul palmo)
+    if (TEL && !nc && ora0 - s.tScroll >= 300 && ora0 - s.tEvento >= 1400 && C.sporco) return
     C.giro = requestAnimationFrame(disegnaCampo)
     const ora = performance.now()
     // a pieno ritmo solo mentre si scorre o durante un evento; altrimenti al massimo 30 volte al secondo
@@ -643,6 +646,8 @@ export default function Braccia() {
         c.width = Math.round(c.clientWidth * dpr)
         c.height = Math.round(c.clientHeight * dpr)
       }
+      // telefono: la tela del campo si rifà solo se cambia davvero misura (non al primo avviso, se è già pronta)
+      if (TEL && C.g && cc && cc.clientWidth === C.W && cc.clientHeight === C.H) return
       C.cambia = true
     })
     if (c) ro.observe(c)
@@ -652,12 +657,22 @@ export default function Braccia() {
       if (s.visibile && s.t >= CAMPO_DA && s.t <= CAMPO_A) avviaCampo()
     })
     if (el) io.observe(el)
+    /* telefono: a due schermi di distanza la foto della mano si scarica e si decodifica e la tela del campo si prepara,
+       così il primo fotogramma in cui la sezione entra non fa lavoro pesante */
+    const vicino = TEL && el ? new IntersectionObserver(es => {
+      if (!es.some(e => e.isIntersecting)) return
+      vicino?.disconnect()
+      const im = el.querySelector<HTMLImageElement>('.b-mano img')
+      if (im) { im.loading = 'eager'; im.decode?.().catch(() => {}) }
+      if (C.cambia && prepara()) misuraTesto(performance.now())
+    }, { rootMargin: '200% 0px 200% 0px' }) : null
+    if (vicino && el) vicino.observe(el)
     let vivo = true
     document.fonts?.ready.then(() => { if (vivo) C.cambia = true })
     campionaLogo((a, w) => { if (vivo) { C.logoA = a; C.logoW = w } })
     return () => {
       vivo = false
-      ro.disconnect(); io.disconnect()
+      ro.disconnect(); io.disconnect(); vicino?.disconnect()
       if (s.giro) cancelAnimationFrame(s.giro)
       if (C.giro) cancelAnimationFrame(C.giro)
       s.giro = 0; C.giro = 0

@@ -20,9 +20,23 @@ type Tipo = 'scena' | 'passa'
 type Voce = { el: HTMLElement; tipo: Tipo; fn?: (t: number, el: HTMLElement) => void; t: number }
 const lista = new Set<Voce>()
 let id = 0
+/* Altezza stabile dello schermo. Su Safari innerHeight cambia quando la barra degli indirizzi rientra, e l'avanzamento
+   di ogni scena saltava. Si misura una sonda alta 100svh (non cambia con la barra) e la si rilegge solo se cambia la larghezza. */
+let altoS = 0, largoS = 0
+const sonda = document.createElement('div')
+sonda.style.cssText = 'position:fixed;left:0;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none'
+const alto = () => {
+  if (!altoS || innerWidth !== largoS) {
+    if (!sonda.isConnected) document.documentElement.appendChild(sonda)
+    largoS = innerWidth; altoS = sonda.offsetHeight || innerHeight
+  }
+  return altoS
+}
+// sul computer la finestra si ridimensiona anche solo in altezza: lì si rilegge sempre
+addEventListener('resize', () => { if (!tocco || innerWidth !== largoS) altoS = 0 })
 const giro = () => {
   id = 0
-  const H = innerHeight
+  const H = alto()
   for (const s of lista) {
     const R = s.el.getBoundingClientRect()
     if (R.bottom < -H * 0.5 || R.top > H * 1.5) continue

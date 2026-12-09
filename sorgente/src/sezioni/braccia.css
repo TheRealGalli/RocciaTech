@@ -188,6 +188,9 @@
     background:rgba(6,5,5,.72);border:1px solid rgba(111,211,255,.4);
     font:500 11.5px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:#BFEBFF}
   .s-braccia[data-usato] .b-tocca i,.s-braccia[data-usato] .b-tocca span{display:none}
+  /* la mano (più piccola dello schermo: circa 460px di lato a 390px) è un livello già pronto: il rinculo al primo tocco
+     non deve crearlo né ridipingere la foto con la sua maschera */
+  .s-braccia:not(.is-fermo) .b-scossa{will-change:transform}
 }
 @keyframes braccia-invito{0%{transform:scale(.85);opacity:0}25%{opacity:1}100%{transform:scale(1.7);opacity:0}}
 

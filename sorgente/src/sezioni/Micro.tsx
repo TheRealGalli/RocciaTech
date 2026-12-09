@@ -45,7 +45,8 @@ function fasi(t: number) {
   F[0] = 1 - tratto(t, 0.255, 0.29)                                   // apertura che se ne va
   F[L_] = tratto(t, 0.07, 0.25)                                       // ondate di accensione
   F[1] = tratto(t, 0.06, 0.08) * (1 - tratto(t, 0.27, 0.3))           // contatore
-  F[COMPARSA] = tratto(t, 0, 0.06)                                    // la sagoma si scrive dall'alto
+  // la sagoma si scrive dall'alto; sul telefono c'è già quando la scena entra (niente schermo vuoto all'arrivo)
+  F[COMPARSA] = TEL ? 1 : tratto(t, 0, 0.06)
   // FRENANO: scivola di lato a velocità costante, poi i propulsori davanti la fermano
   let fx = 1, fv = 0
   if (t >= 0.25 && t < 0.3) { fx = 1 - V_FRENA * (t - 0.25); fv = 1 }

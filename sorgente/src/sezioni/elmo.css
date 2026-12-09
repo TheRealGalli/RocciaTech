@@ -136,15 +136,18 @@
    Variabili: --vv vista mostrata (0..1, per l'indicatore) · --f1 linea rossa · --fine riga finale · --c invito.
    data-fase 1/2/3 = vista mostrata. I testi cambiano con una transizione (cambia solo la classe .attiva). */
 @media (max-width:820px){
+  /* misure stabili: l'elmo dipende solo dalla larghezza (tetto in svh per schermi bassissimi); l'altezza dello schermo
+     sposta soltanto la composizione (--alto), e solo in svh, che non cambia quando la barra di Safari entra o esce */
   .s-elmo.s-elmo--tel{
     --vv:0; --c:1;
-    --q:min(112vw, calc(100svh - 51px - 330px));
-    --sotto:calc(51px + var(--q) * .94);
+    --q:min(82vw, 440px, calc(100svh - 330px));
+    --alto:calc(51px + max(0px, 100svh - 680px) * .35);
+    --sotto:calc(var(--alto) + var(--q) * .94);
     height:290vh
   }
-  .s-elmo--tel .s-elmo__quadro{top:51px; transform:none; touch-action:pan-y; -webkit-user-select:none; user-select:none;
+  .s-elmo--tel .s-elmo__quadro{top:var(--alto); transform:none; touch-action:pan-y; -webkit-user-select:none; user-select:none;
     -webkit-tap-highlight-color:transparent; cursor:grab}
-  .s-elmo--tel .s-elmo__foto--fronte{position:absolute; inset:0}
+  .s-elmo--tel .s-elmo__piano img{-webkit-touch-callout:none}
 
   .s-elmo--tel .s-elmo__invito{position:absolute; left:50%; bottom:1%; transform:translateX(-50%); padding:7px 12px;
     border:1px solid var(--line2); border-radius:999px; background:rgba(6,5,5,.72); white-space:nowrap; pointer-events:none;
@@ -168,7 +171,8 @@
     transform:translateX(calc(var(--vv) * 200%)); box-shadow:0 0 10px color-mix(in srgb,var(--anima) 60%,transparent)}
 
   /* testi: uno per vista, nello stesso posto; il titolo si scopre da sinistra, il resto sale */
-  .s-elmo--tel .s-elmo__testi{position:absolute; z-index:2; left:var(--pad); right:var(--pad); top:calc(var(--sotto) + 70px)}
+  .s-elmo--tel .s-elmo__testi{position:absolute; z-index:2; left:var(--pad); right:var(--pad); top:calc(var(--sotto) + 64px);
+    transform:translateY(calc(var(--fine) * -28px))}   /* la riga che chiude si fa posto: i testi salgono appena */
   .s-elmo--tel .s-elmo__vista{position:absolute; left:0; right:0; top:0; opacity:0; transform:translateY(14px);
     transition:opacity .35s ease, transform .5s var(--ease); pointer-events:none}
   .s-elmo--tel .s-elmo__vista.attiva{opacity:1; transform:none; transition-delay:.12s}
@@ -179,10 +183,4 @@
   .s-elmo--tel .s-elmo__p{margin:12px 0 0; max-width:34ch; font-size:17px; line-height:1.5; color:var(--ink2)}
 
   .s-elmo--tel .s-elmo__fine{bottom:calc(22px + env(safe-area-inset-bottom)); left:var(--pad); right:auto; text-align:left; font-size:24px}
-}
-@media (max-width:820px) and (max-height:700px){
-  .s-elmo.s-elmo--tel{--q:min(112vw, calc(100svh - 51px - 300px))}
-  .s-elmo--tel .s-elmo__testi{top:calc(var(--sotto) + 62px)}
-  .s-elmo--tel .s-elmo__p{font-size:16px}
-  .s-elmo--tel .s-elmo__h{font-size:clamp(34px,10vw,48px)}
 }

@@ -132,9 +132,9 @@ const DD = TEL ? DATI_TEL : DATI
 const w = (x: number) => x / VV                     // x vh di scorrimento, in frazione della scena
 
 const FRASI = [
-  'Il nucleo che colma quel salto ancora non esiste.',
-  'Per questo Fanteria 01 cammina. La sede tiene il modulo e aspetta.',
-  'Il giorno in cui il nucleo esisterà, il posto è già suo.',
+  'Quel salto lo colma il nucleo.',
+  'Oggi Fanteria 01 cammina. La sede tiene il modulo e aspetta.',
+  'Il giorno in cui il King inserirà il nucleo, il posto è già suo.',
 ]
 
 // Posizione della sede nella foto `petto` (1024×1024), in frazioni del lato, misurata sulla foto:
@@ -218,29 +218,86 @@ const TINTE = ['#5c3315', '#97571f', '#d98430', '#ffc27a']
 const GLIFO = Uint8Array.from({ length: 256 }, (_, l) => Math.min(RAMPA.length - 1, Math.floor(Math.pow(l / 255, 0.6) * RAMPA.length)))
 const TINTA = Uint8Array.from({ length: 256 }, (_, l) => (l < 40 ? 0 : l < 95 ? 1 : l < 170 ? 2 : 3))
 
-type Dati = { im: HTMLImageElement; fonte: CanvasImageSource; N: number; lum: Uint8Array; rame: Uint8Array; bordo: Uint8Array; M: number }
+/* kf: pixel della fonte per pixel dei dati. Sul telefono i dati sono a metà risoluzione (N = 512) ma la fonte disegnata
+   resta la foto intera (1024): il ritaglio della foto va letto in pixel della fonte, non dei dati. */
+type Dati = { im: HTMLImageElement; fonte: CanvasImageSource; kf: number; N: number; lum: Uint8Array; rame: Uint8Array; bordo: Uint8Array; M: number }
 
 /* Una volta sola: luminanza, contatti di rame e mappa dei bordi della foto (per scegliere dove nascono i primi caratteri). */
 // sul telefono metà risoluzione: un quarto del lavoro, e i caratteri sono comunque più grandi dei pixel
 const latoDati = (im: HTMLImageElement) => (innerWidth <= 820 ? LATO >> 1 : im.naturalWidth || LATO)
 
-function preparaDati(im: HTMLImageElement, fonte: CanvasImageSource = im): Dati {
+// Tra una fetta e l'altra si lascia passare un fotogramma: nei momenti di quiete quando c'è requestIdleCallback.
+const dopo = (fn: () => void) => {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 120 })
+  else setTimeout(fn, 0)
+}
+const FETTA = 5                                             // ms di lavoro al massimo per fetta
+
+/* Ripiego (senza lavoratore): come prima, ma a fette: strisce di righe disegnate e lette una per volta, poi la copia ridotta e i bordi,
+   ognuna entro FETTA ms; il risultato arriva a fine(). Ritorna una funzione che interrompe il lavoro. */
+function preparaDati(im: HTMLImageElement, fonte: CanvasImageSource, fine: (d: Dati) => void) {
   const N = latoDati(im)
-  const vuoto: Dati = { im, fonte, N, lum: new Uint8Array(0), rame: new Uint8Array(0), bordo: new Uint8Array(0), M: 0 }
-  const c = document.createElement('canvas'); c.width = c.height = N
-  const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return vuoto
-  g.drawImage(fonte, 0, 0, N, N)
-  let d: Uint8ClampedArray
-  try { d = g.getImageData(0, 0, N, N).data } catch { return vuoto }
-  c.width = c.height = 0                                   // libera subito la tela di appoggio
+  const FW = fonte instanceof HTMLImageElement ? fonte.naturalWidth || LATO : (fonte as ImageBitmap).width || LATO
+  const kf = FW / N
+  const IW = im.naturalWidth || LATO, ki = IW / N
+  const vuoto: Dati = { im, fonte, kf, N, lum: new Uint8Array(0), rame: new Uint8Array(0), bordo: new Uint8Array(0), M: 0 }
+  const S = 32                                              // righe per striscia
+  const c = document.createElement('canvas'); c.width = N; c.height = S
+  const g = c.getContext('2d', { willReadFrequently: true })
+  if (!g) { fine(vuoto); return () => {} }
+  const lum = new Uint8Array(N * N), rame = new Uint8Array(N * N)
+  const M = N >> 1, m = new Float32Array(M * M), bordo = new Uint8Array(M * M)
+  let fase = 0, y = 0, via = false
+  const fetta = () => {
+    if (via) return
+    const t0 = performance.now()
+    try {
+      while (performance.now() - t0 < FETTA) {
+        if (fase === 0) {                                   // 1. luminanza e rame, una striscia per volta
+          const h = Math.min(S, N - y)
+          g.clearRect(0, 0, N, S)
+          g.drawImage(im, 0, y * ki, IW, h * ki, 0, 0, N, h)   // si legge dall'immagine: niente copie dalla scheda grafica
+          const d = g.getImageData(0, 0, N, h).data
+          for (let i = y * N, j = 0, e = (y + h) * N; i < e; i++, j += 4) {
+            const r = d[j], v = d[j + 1], b = d[j + 2], a = d[j + 3]
+            if (a < 40 || (r > 232 && v > 232 && b > 232)) continue  // trasparente o fondo chiaro: niente carattere
+            lum[i] = Math.max(1, Math.round((0.2126 * r + 0.7152 * v + 0.0722 * b) * a / 255))
+            if (r > 110 && r - b > 55 && r >= v) rame[i] = 1        // i contatti di rame
+          }
+          y += h
+          if (y >= N) { fase = 1; y = 0; c.width = c.height = 0 }    // libera subito la tela di appoggio
+        } else if (fase === 1) {                            // 2. copia a metà risoluzione (bordi più morbidi e più leggeri)
+          for (let x = 0; x < M; x++) {
+            const i = 2 * y * N + 2 * x
+            m[y * M + x] = (lum[i] + lum[i + 1] + lum[i + N] + lum[i + N + 1]) / 4
+          }
+          if (++y >= M) { fase = 2; y = 1 }
+        } else {                                            // 3. bordi (Sobel)
+          if (y < M - 1) for (let x = 1; x < M - 1; x++) {
+            const i = y * M + x
+            const gx = m[i - M + 1] + 2 * m[i + 1] + m[i + M + 1] - m[i - M - 1] - 2 * m[i - 1] - m[i + M - 1]
+            const gy = m[i + M - 1] + 2 * m[i + M] + m[i + M + 1] - m[i - M - 1] - 2 * m[i - M] - m[i - M + 1]
+            bordo[i] = Math.min(255, Math.hypot(gx, gy) * 1.2)
+          }
+          if (++y >= M - 1) { via = true; fine({ im, fonte, kf, N, lum, rame, bordo, M }); return }
+        }
+      }
+    } catch { via = true; fine(vuoto); return }
+    dopo(fetta)
+  }
+  dopo(fetta)
+  return () => { via = true }
+}
+
+/* Il calcolo intero, senza riferimenti esterni: gira nel lavoratore qui sotto (il suo testo viene copiato lì). */
+function calcolaDati(d: Uint8ClampedArray, N: number) {
   const lum = new Uint8Array(N * N), rame = new Uint8Array(N * N)
   for (let i = 0, j = 0; i < N * N; i++, j += 4) {
     const r = d[j], v = d[j + 1], b = d[j + 2], a = d[j + 3]
-    if (a < 40 || (r > 232 && v > 232 && b > 232)) continue  // trasparente o fondo chiaro: niente carattere
+    if (a < 40 || (r > 232 && v > 232 && b > 232)) continue
     lum[i] = Math.max(1, Math.round((0.2126 * r + 0.7152 * v + 0.0722 * b) * a / 255))
-    if (r > 110 && r - b > 55 && r >= v) rame[i] = 1        // i contatti di rame
+    if (r > 110 && r - b > 55 && r >= v) rame[i] = 1
   }
-  // Bordi (Sobel) su una copia a metà risoluzione: più morbidi e più leggeri.
   const M = N >> 1, m = new Float32Array(M * M), bordo = new Uint8Array(M * M)
   for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) {
     const i = 2 * y * N + 2 * x
@@ -252,13 +309,50 @@ function preparaDati(im: HTMLImageElement, fonte: CanvasImageSource = im): Dati 
     const gy = m[i + M - 1] + 2 * m[i + M] + m[i + M + 1] - m[i - M - 1] - 2 * m[i - M] - m[i - M + 1]
     bordo[i] = Math.min(255, Math.hypot(gx, gy) * 1.2)
   }
-  return { im, fonte, N, lum, rame, bordo, M }
+  return { lum, rame, bordo, M }
+}
+const LAVORO = `const calcola = ${calcolaDati.toString()};
+onmessage = async e => {
+  try {
+    const { url, N, intera } = e.data
+    const b = await (await fetch(url)).blob()
+    const tutta = intera ? await createImageBitmap(b) : null
+    const bmp = await createImageBitmap(tutta || b, { resizeWidth: N, resizeHeight: N, resizeQuality: 'high' })
+    const c = new OffscreenCanvas(N, N), g = c.getContext('2d', { willReadFrequently: true })
+    g.drawImage(bmp, 0, 0); bmp.close()
+    const r = calcola(g.getImageData(0, 0, N, N).data, N)
+    r.tutta = tutta
+    postMessage(r, tutta ? [r.lum.buffer, r.rame.buffer, r.bordo.buffer, tutta] : [r.lum.buffer, r.rame.buffer, r.bordo.buffer])
+  } catch (x) { postMessage(null) }
+}`
+type Calcolo = { lum: Uint8Array; rame: Uint8Array; bordo: Uint8Array; M: number; tutta: ImageBitmap | null }
+
+/* Scaricamento, decodifica, lettura dei pixel e calcolo in un lavoratore, fuori dal filo principale.
+   Sul filo principale createImageBitmap(immagine) e la lettura dei pixel costavano un fotogramma da ~100 ms sul telefono.
+   intera: il lavoratore rimanda anche la foto intera già decodificata (sul telefono è la fonte dello zoom).
+   cb(null) se il lavoratore non c'è o non riesce: chi chiama ripiega sulla via vecchia. Ritorna una funzione che interrompe. */
+function lavoratore(url: string, N: number, intera: boolean, cb: (r: Calcolo | null) => void) {
+  if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') { cb(null); return () => {} }
+  let w: Worker, u = '', via = false
+  try { u = URL.createObjectURL(new Blob([LAVORO], { type: 'text/javascript' })); w = new Worker(u) } catch { cb(null); return () => {} }
+  const chiudi = () => { w.terminate(); URL.revokeObjectURL(u) }
+  w.onmessage = e => {
+    chiudi()
+    if (via) return
+    const r = e.data as Calcolo | null
+    cb(r && r.lum.length === N * N && (!intera || r.tutta) ? r : null)
+  }
+  w.onerror = () => { chiudi(); if (!via) cb(null) }
+  w.postMessage({ url, N, intera })
+  return () => { via = true; chiudi() }
 }
 
 type Tela = {
   dati: Dati | null; chiesto: boolean; pronta: boolean
   W: number; H: number; dpr: number; cw: number; ch: number; cols: number; rows: number
   atlante: HTMLCanvasElement | null; caso: Float32Array
+  // telefono: i caratteri si scrivono a righe (una fillText per riga, tinta e trasparenza), non cella per cella
+  font: string; righe: string[][] | null
 }
 
 /* Dimensiona la tela (densità massima 1.5) e prepara l'atlante dei caratteri: ogni carattere in ogni tinta,
@@ -270,7 +364,15 @@ function preparaTela(cv: HTMLCanvasElement, z: Tela) {
   const pw = Math.round(W * dpr), ph = Math.round(H * dpr)
   if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph }
   const fs = W < 820 ? 11 : lim(W / 140, 12, 16)
-  const cw = Math.max(4, Math.round(fs * 0.62 * dpr)), ch = Math.max(6, Math.round(fs * 1.2 * dpr))
+  let cw = Math.max(4, Math.round(fs * 0.62 * dpr)), ch = Math.max(6, Math.round(fs * 1.2 * dpr))
+  z.font = `500 ${Math.round(fs * dpr)}px "JetBrains Mono", ui-monospace, monospace`
+  z.righe = null
+  if (W < 820) {
+    // telefono: la griglia segue il passo vero del carattere, così una riga di testo cade esattamente sulle celle
+    const g = cv.getContext('2d')
+    if (g) { g.font = z.font; const p = g.measureText('0').width; if (p > 3) cw = p }
+    ch = Math.max(6, Math.round(fs * 1.2 * dpr))
+  }
   if (!z.atlante || cw !== z.cw || ch !== z.ch || dpr !== z.dpr) {
     const a = z.atlante ?? document.createElement('canvas')
     a.width = cw * RAMPA.length; a.height = ch * TINTE.length
@@ -288,6 +390,7 @@ function preparaTela(cv: HTMLCanvasElement, z: Tela) {
   }
   z.dpr = dpr; z.cw = cw; z.ch = ch
   z.cols = Math.ceil(pw / cw); z.rows = Math.ceil(ph / ch)
+  if (W < 820) z.righe = Array.from({ length: TINTE.length * 5 }, () => new Array<string>(z.cols).fill(' '))
   if (z.caso.length !== z.cols * z.rows) {
     let s = 11
     z.caso = Float32Array.from({ length: z.cols * z.rows }, () => (s = (s * 16807) % 2147483647) / 2147483647)
@@ -321,7 +424,8 @@ function disegnaZoom(cv: HTMLCanvasElement, z: Tela, s: number, X0: number, Y0: 
     if (sx1 > sx0 && sy1 > sy0) {
       g.globalAlpha = foto
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'
-      g.drawImage(d.fonte, sx0, sy0, sx1 - sx0, sy1 - sy0,
+      const kf = d.kf                                   // il ritaglio in pixel della fonte (sul telefono la fonte è il doppio dei dati)
+      g.drawImage(d.fonte, sx0 * kf, sy0 * kf, (sx1 - sx0) * kf, (sy1 - sy0) * kf,
         (X0 + (sx0 - fx) * s1) * dpr, (Y0 + (sy0 - fy) * s1) * dpr, (sx1 - sx0) * s1 * dpr, (sy1 - sy0) * s1 * dpr)
     }
   }
@@ -331,6 +435,7 @@ function disegnaZoom(cv: HTMLCanvasElement, z: Tela, s: number, X0: number, Y0: 
   if (mix > 0.004 && z.atlante && d.lum.length) {
     const { cw, ch, cols, rows, atlante, caso } = z
     const inv = 1 / (s1 * dpr), M = d.M, spinta = mix * 1.6
+    if (z.righe) { scriviRighe(g, z, d, s1, X0, Y0, spinta); return }
     let ga = -1
     for (let r = 0; r < rows; r++) {
       const py = fy + ((r + 0.5) * ch - Y0 * dpr) * inv
@@ -354,6 +459,44 @@ function disegnaZoom(cv: HTMLCanvasElement, z: Tela, s: number, X0: number, Y0: 
   }
 }
 
+/* Telefono: gli stessi caratteri dello zoom, ma una fillText per riga e per gruppo (tinta × trasparenza in quarti)
+   invece di una copia dall'atlante per cella: qualche decina di chiamate per fotogramma invece di migliaia. */
+const USATI = new Uint8Array(TINTE.length * 5)
+function scriviRighe(g: CanvasRenderingContext2D, z: Tela, d: Dati, s1: number, X0: number, Y0: number, spinta: number) {
+  const { dpr, cw, ch, cols, rows, caso } = z, B = z.righe!
+  const N = d.N, M = d.M, inv = 1 / (s1 * dpr), fx = N / 2, fy = SEDE_Y * N
+  g.font = z.font; g.textAlign = 'left'; g.textBaseline = 'middle'
+  for (let r = 0; r < rows; r++) {
+    const py = fy + ((r + 0.5) * ch - Y0 * dpr) * inv
+    if (py < 0 || py >= N) continue
+    const iy = py | 0, riga = iy * N, rigaB = (iy >> 1) * M
+    let alcuni = false
+    for (let c = 0; c < cols; c++) {
+      const px = fx + ((c + 0.5) * cw - X0 * dpr) * inv
+      if (px < 0 || px >= N) continue
+      const ix = px | 0, l = d.lum[riga + ix]
+      if (l < 16) continue
+      const ra = d.rame[riga + ix]
+      const soglia = 0.92 - (d.bordo[rigaB + (ix >> 1)] / 255) * 0.7 - ra * 0.45 + caso[r * cols + c] * 0.28
+      const a = (spinta - soglia) / 0.2
+      if (a <= 0) continue
+      const lv = a >= 1 ? 4 : Math.round(a * 4)
+      if (!lv) continue
+      const k = (ra ? 3 : TINTA[l]) * 5 + lv
+      B[k][c] = RAMPA[GLIFO[l]]; USATI[k] = 1; alcuni = true
+    }
+    if (!alcuni) continue
+    const y = (r + 0.5) * ch
+    for (let k = 0; k < USATI.length; k++) {
+      if (!USATI[k]) continue
+      USATI[k] = 0
+      g.globalAlpha = (k % 5) / 4; g.fillStyle = TINTE[(k / 5) | 0]
+      g.fillText(B[k].join(''), 0, y)
+      B[k].fill(' ')
+    }
+  }
+  g.globalAlpha = 1
+}
 
 /* Trama ASCII discreta: anelli esagonali di caratteri attorno alla sede (Hw: larghezza dell'esagono, cy: suo centro).
    Disegnata una volta (e a ogni ridimensionamento), a densità 1, una fillText per riga e per intensità. */
@@ -587,7 +730,7 @@ function Fermo() {
     <section className="s-nucleo fermo" id="nucleo">
       <div className="fermo-busto">
         <img src={img('petto')} width={1024} height={1024} loading="lazy" decoding="async"
-          alt="Il busto dell’armatura: al centro del petto la sede esagonale vuota, con i contatti di rame sul bordo." />
+          alt="Il busto dell’armatura: al centro del petto la sede esagonale del nucleo, pronta, con i contatti di rame sul bordo." />
       </div>
       <div className="fermo-testo">
         <span className="eyebrow">Il nucleo</span>
@@ -639,7 +782,7 @@ function Scena() {
   const st = useRef({ t: 0, x: false })
   const tela = useRef<Tela>({
     dati: null, chiesto: false, pronta: false, W: 0, H: 0, dpr: 1, cw: 0, ch: 0, cols: 0, rows: 0,
-    atlante: null, caso: new Float32Array(0),
+    atlante: null, caso: new Float32Array(0), font: '', righe: null,
   })
   // La carica: griglia, stato voluto dallo scorrimento, firma dell'ultimo disegno, il lampo (breve animazione a tempo).
   const car = useRef<{ k: Carica | null; s: StatoCarica; vis: boolean; firma: string }>({
@@ -681,7 +824,50 @@ function Scena() {
     }
     if (!L.id) { L.prima = performance.now(); L.id = requestAnimationFrame(passo) }
   }
-  useEffect(() => () => { if (lampo.current.id) cancelAnimationFrame(lampo.current.id) }, [])
+  const ferma = useRef<() => void>(() => {})            // interrompe la preparazione a fette della foto
+  useEffect(() => () => { if (lampo.current.id) cancelAnimationFrame(lampo.current.id); ferma.current() }, [])
+
+  // La foto del petto: decodifica e copia fuori dal filo principale, poi la preparazione in un lavoratore, una volta sola.
+  // La copia già decodificata resta in memoria: la tela la disegna senza doverla decodificare al primo fotogramma.
+  const chiediFoto = () => {
+    const z = tela.current
+    if (z.chiesto) return
+    z.chiesto = true
+    const im = new Image()
+    im.decoding = 'async'
+    const url = new URL(img('petto'), location.href).href
+    const fine = (d: Dati) => { z.dati = d; aggiorna(st.current.t) }
+    const daLavoro = (fonte: CanvasImageSource, FW: number, N: number, r: Calcolo) =>
+      fine({ im, fonte, kf: FW / N, N, lum: r.lum, rame: r.rame, bordo: r.bordo, M: r.M })
+    // via vecchia (senza lavoratore): decodifica, copia, preparazione a fette sul filo principale
+    const vecchia = () => {
+      if (!im.src) im.src = url
+      im.decode()
+        .then(() => (innerWidth <= 820 && typeof createImageBitmap === 'function' ? createImageBitmap(im).catch(() => null) : null))
+        .then(bmp => { ferma.current = preparaDati(im, bmp ?? im, fine) })
+        .catch(() => {})                          // niente foto: la scena prosegue con la sede vettoriale
+    }
+    if (innerWidth <= 820) {
+      // telefono: tutto nel lavoratore, che rimanda dati e foto intera già decodificata
+      const N = LATO >> 1
+      ferma.current = lavoratore(url, N, true, r => (r && r.tutta ? daLavoro(r.tutta, r.tutta.width, N, r) : vecchia()))
+    } else {
+      // computer: la foto la disegna l'immagine, come prima; i dati li calcola il lavoratore
+      im.src = url
+      im.decode().then(() => {
+        const N = latoDati(im)
+        ferma.current = lavoratore(url, N, false, r => (r ? daLavoro(im, im.naturalWidth || LATO, N, r) : (ferma.current = preparaDati(im, im, fine))))
+      }).catch(() => {})
+    }
+  }
+  // Tre schermi prima che la scena arrivi: così il busto è pronto (e già in penombra) quando sale dal basso.
+  useEffect(() => {
+    const el = sez.current; if (!el || typeof IntersectionObserver !== 'function') return
+    const io = new IntersectionObserver(([v]) => { if (v.isIntersecting) { chiediFoto(); io.disconnect() } }, { rootMargin: '0px 0px 300% 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Un aggiornamento della scena per un dato t. Usa solo riferimenti: la stessa funzione serve a useAvanza e al ridimensionamento.
   const aggiorna = (t: number) => {
@@ -690,7 +876,8 @@ function Scena() {
     s.t = t
 
     // Tempo 1: emersione e zoom dentro la sede, disegnati nella tela (invariato)
-    const e = dolce(tratto(t, TT.emerge[0], TT.emerge[1]))
+    // telefono: il busto è già in penombra quando la scena sale dal basso (niente schermo nero all'arrivo), poi si accende
+    const e = TEL ? 0.5 + 0.5 * dolce(tratto(t, TT.emerge[0], TT.emerge[1])) : dolce(tratto(t, TT.emerge[0], TT.emerge[1]))
     const c = dolce(tratto(t, TT.centra[0], TT.centra[1]))
     const zr = tratto(t, TT.zoom[0], TT.zoom[1])
     const zE = zr * zr * (2 - zr)                     // parte piano, non rallenta alla fine: il tratto più sgranato passa in fretta
@@ -698,19 +885,8 @@ function Scena() {
     const k = Math.pow(kFine, zE)                     // zoom esponenziale: velocità percepita costante
     const cambio = dolce(tratto(t, TT.cambio[0], TT.cambio[1]))
     const cv = zoom.current, z = tela.current
-    // La foto si carica quando la sezione è vicina (useAvanza chiama solo allora), non all'apertura del sito.
-    if (cv && !z.chiesto && sez.current && sez.current.getBoundingClientRect().top < innerHeight * 2) {
-      z.chiesto = true
-      const im = new Image()
-      im.decoding = 'async'
-      im.src = img('petto')
-      // decodifica e riduzione fuori dal filo principale; la preparazione (una volta sola) fuori dal fotogramma corrente
-      // la copia già decodificata resta in memoria: la tela la disegna senza doverla decodificare al primo fotogramma
-      im.decode()
-        .then(() => (innerWidth <= 820 && typeof createImageBitmap === 'function' ? createImageBitmap(im).catch(() => null) : null))
-        .then(bmp => { setTimeout(() => { z.dati = preparaDati(im, bmp ?? im); aggiorna(st.current.t) }, 0) })
-        .catch(() => {})                          // niente foto: la scena prosegue con la sede vettoriale
-    }
+    // La foto si carica quando la sezione è vicina, non all'apertura del sito (di solito l'ha già chiesta l'osservatore qui sotto).
+    if (cv && !z.chiesto && sez.current && sez.current.getBoundingClientRect().top < innerHeight * 2) chiediFoto()
     if (cv) {
       const via = dolce(tratto(t, TT.sciogli[0], TT.sciogli[1]))
       const opa = e * 0.92 * (1 - via)
@@ -720,7 +896,8 @@ function Scena() {
         if (!z.pronta) preparaTela(cv, z)
         if (z.pronta) {
           const s1 = (S * k) / LATO                     // pixel CSS per pixel della foto
-          const Yi = H / 2 - (0.5 - SEDE_Y) * S          // la sede quando la foto è centrata
+          // la sede quando la foto è centrata; sul telefono la foto parte già con la sede al suo posto (lo zoom non scivola)
+          const Yi = W < 820 ? cy : H / 2 - (0.5 - SEDE_Y) * S
           const Y0 = Yi + (cy - Yi) * c
           // Qualità: quanti pixel dello schermo copre un pixel della foto. Oltre ~2,2 la grana si vede: entrano i caratteri.
           const grana = s1 * Math.min(devicePixelRatio || 1, 3)
@@ -751,7 +928,7 @@ function Scena() {
       const sc = (k / kFine) * (1 + (Hw2 / Hw - 1) * m)
       sv.style.opacity = cambio.toFixed(3)
       sv.style.transform = `translate(-50%, -50%) translate(0, ${((cy2 - cy) * m).toFixed(1)}px) scale(${sc.toFixed(4)})`
-      if (cambio > 0) {
+      if (cambio > 0 || (TEL && t > TT.cambio[0] - w(12))) {   // telefono: la tela nasce un po' prima, ancora invisibile
         const d = sd.current
         if (!d.pronta) {
           const lato = Math.min(2048, Math.round(Hw * 1.08 * Math.min(devicePixelRatio || 1, 1.5)))
@@ -861,13 +1038,18 @@ function Scena() {
   // Dati: esagono stretto (Hw2) e suo centro (cy2); ali ai lati per i dati, oppure (telefono, schermi stretti) una colonna sotto.
   useEffect(() => {
     const p = palco.current; if (!p) return
+    let ultima = ''
     const misura = () => {
       const W = p.clientWidth, H = p.clientHeight
       if (!W || !H) return
+      // la scena è alta 100svh: quando la barra di Safari rientra arriva un resize ma la misura non cambia, e non si rifà nulla
+      if (`${W}x${H}` === ultima) return
+      ultima = `${W}x${H}`
       const tel = W < 820
       const S = tel ? Math.min(W * 1.6, H * 0.85) : Math.min(W * 0.92, H * 0.92)
       const Hw = tel ? Math.min(W * 0.98, (H * 0.5) / R3) : Math.min(W * 0.92, (H * 0.9) / R3)
-      const cy = tel ? H * 0.4 : H / 2
+      // telefono: la sede sta al centro della parte visibile sotto la barra, e lì resta per tutto lo zoom
+      const cy = tel ? (H + 51) / 2 : H / 2
       const pad = lim(W * 0.05, 20, 72), gap = Math.max(32, W * 0.03)
       let Hw2 = Math.min((0.66 * (H - 51)) / R3, 0.44 * W, Hw)
       let cy2 = 51 + (H - 51) / 2
@@ -909,7 +1091,7 @@ function Scena() {
     }
     misura()
     addEventListener('resize', misura)
-    document.fonts?.ready.then(misura)
+    document.fonts?.ready.then(() => { ultima = ''; misura() })   // i caratteri sono arrivati: trama e atlante si rifanno
     return () => removeEventListener('resize', misura)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -933,7 +1115,7 @@ function Scena() {
       <div ref={palco} className={TEL ? 'palco tel' : 'palco'} onClick={TEL ? tocca : undefined}>
         <canvas ref={trama} className="trama" aria-hidden="true" />
         <canvas ref={zoom} className="zoom" role="img"
-          aria-label="Il busto dell’armatura: al centro del petto la sede esagonale vuota, con i contatti di rame sul bordo." />
+          aria-label="Il busto dell’armatura: al centro del petto la sede esagonale del nucleo, pronta, con i contatti di rame sul bordo." />
         <div className="velo" aria-hidden="true" />
         <canvas ref={sede} className="sede" aria-hidden="true" />
         <canvas ref={carica} className="carica" role="img"
