@@ -133,7 +133,7 @@ function useMisure(sez: RefObject<HTMLElement | null>, scena: RefObject<HTMLElem
    di Safari entra o esce non cambia nulla. */
 const TEMPI = [
   { k: 'Di che cosa è fatta', h: 'Placche e tuta\ndi grafene.', p: 'Le placche sembrano ferro: sono leggere e più dure dell’acciaio. Sotto, una maglia che si piega come un tessuto e non si taglia.' },
-  { k: 'Come si muove', h: 'Cammina.\nNon vola.', p: 'Motori alle giunture. Nel gomito, una carica a gas dà peso al colpo. L’arma mira insieme all’elmo.' },
+  { k: 'Come si muove', h: 'Cammina.\nNon vola.', p: 'Motori alle giunture. Nel gomito, una carica a gas dà peso al colpo. Armi e laser antidrone mirano insieme all’elmo.' },
 ] as const
 // linea del tempo (t della scena)
 const TT = {

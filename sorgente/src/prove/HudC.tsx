@@ -180,7 +180,7 @@ const SCHEDE: Scheda[] = [
   { n: 'petto', titolo: 'Dettaglio 02 · Sede nel petto', a: g(1, 0), b: g(2, 0) + F, s: g(1, 0.04), e: g(1, 0.56),
     righe: ['Composito di grafene.', 'Al centro, una sede esagonale.', 'Oggi ci entra un modulo di energia.'], esito: 'Sede · modulo di energia' },
   { n: 'palmo', titolo: 'Dettaglio 03 · Emettitore', a: g(2, 0), b: M0 + F, s: g(2, 0.04), e: g(2, 0.56),
-    righe: ['L’emettitore.', 'Non serve a volare. Serve a colpire.', 'Dà energia e mira alle armi compatibili.'], esito: 'Emettitore · pronto' },
+    righe: ['L’emettitore.', 'Non serve a volare. Serve a colpire.', 'Dà energia e mira ad armi e laser antidrone.'], esito: 'Emettitore · pronto' },
 ]
 const SCH_MIN = { a: M0, b: 0.9 }                 // la scheda della minaccia (contenuto a tempo, non battuto)
 // tempi di scrittura di una scheda: titolo, poi le righe una dopo l'altra, fino all'esito

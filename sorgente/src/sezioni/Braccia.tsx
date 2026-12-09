@@ -64,7 +64,7 @@ const VITA = (k: number): Vita => [0.07 + k * 0.0175, 0.12 + k * 0.0175, 0.17 + 
 
 // quando: ciò che funziona oggi con le batterie, e ciò che aspetta il nucleo
 const VERBI = [
-  { v: 'Scarica.', nota: 'energia e mira alle armi compatibili', quando: 'Oggi', nucleo: false },
+  { v: 'Scarica.', nota: 'energia e mira alle armi e ai laser antidrone che monti sulle spalle', quando: 'Oggi', nucleo: false },
   { v: 'Colpisce.', nota: 'una carica di idrogeno nel gomito spinge il colpo', quando: 'Oggi', nucleo: false },
   { v: 'Accende l’aria.', nota: 'idrogeno dal palmo: un lampo azzurro, un’onda d’urto', quando: 'Oggi, a idrogeno', nucleo: true },
 ]
@@ -796,7 +796,7 @@ export default function Braccia() {
           <div className="b-testo2">
             <p className="eyebrow">Attacco</p>
             <p className="b-titolo2">Nel palmo. L’emettitore.</p>
-            <p className="b-corpo">Non serve a volare. Serve a colpire.</p>
+            <p className="b-corpo">Un solo strumento, tre lavori. Non serve a volare: serve a colpire.</p>
             <ol className="b-verbi">
               {VERBI.map(x => (
                 <li key={x.v}>
