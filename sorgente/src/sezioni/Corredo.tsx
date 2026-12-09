@@ -19,7 +19,6 @@ const FRAGRANZE: { nome: Nome; colore: string }[] = [
 ]
 
 const FRASE = 'Il potere si sente anche in battaglia.'.split(' ')
-const MAX_NOME = 18
 
 /* ───────────────────────── la scia in caratteri ─────────────────────────
    Fumo «euleriano» su una griglia di caratteri: ogni cella ha una densità; a ogni fotogramma la densità viene
@@ -359,7 +358,6 @@ export default function Corredo() {
   const telaRef = useRef<HTMLCanvasElement>(null)
   const figRef = useRef<HTMLDivElement>(null)
   const [scelta, setScelta] = useState<Nome>('Corona')   // la foto è nata con il fumo viola: si parte da Corona
-  const [nome, setNome] = useState('')
   const stato = useRef({ soffio: false, aggancio: false, targa: false, mantello: false })
   const f = FRAGRANZE.find(x => x.nome === scelta)!
   const scia = useScia(ref, telaRef, figRef, f.colore)
@@ -405,7 +403,6 @@ export default function Corredo() {
     if (mantello !== s.mantello) { s.mantello = mantello; if (mantello) el.dataset.mantello = ''; else delete el.dataset.mantello }
   })
 
-  const pulito = nome.slice(0, MAX_NOME)
 
   return (
     <section
@@ -489,31 +486,15 @@ export default function Corredo() {
             <span className="eyebrow">Corredo · Mantello</span>
             <h2 className="h2">Due<br />moschettoni.</h2>
             <p className="lead">Si aggancia alle spalle. Rosso, pesante, a sgancio rapido.</p>
-            <p className="cr-aparte">Quello con il cappuccio è un accessorio a parte.</p>
           </div>
 
-          <div className="cr-targa">
-            <p className="cr-targa-riga">Ti permette di mettere «Dr.» davanti al tuo nome di battaglia.</p>
-            <p className="cr-targa-nome" aria-live="polite">
-              <b>Dr.</b>{' '}
-              <span className={pulito.trim() ? '' : 'vuoto'}>{pulito.trim() ? pulito : 'Il tuo nome'}</span>
+          <div className="cr-targa" role="note" aria-label="Avvertenze">
+            <p className="cr-avv-testa">
+              <svg viewBox="0 0 24 22" width="22" height="20" aria-hidden="true" focusable="false"><path d="M12 1.5 23 20.5H1Z" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" /><path d="M12 8v6.2" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /><circle cx="12" cy="17.4" r="1.35" fill="currentColor" /></svg>
+              Avvertenze
             </p>
-            <label className="cr-campo">
-              <span>Nome di battaglia</span>
-              <input
-                type="text"
-                value={nome}
-                maxLength={MAX_NOME}
-                onChange={e => setNome(e.target.value.slice(0, MAX_NOME))}
-                placeholder="Scrivilo qui"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="words"
-                spellCheck={false}
-                enterKeyHint="done"
-                onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
-              />
-            </label>
+            <p className="cr-avv-riga">Quello con il cappuccio è un accessorio a parte.</p>
+            <p className="cr-avv-riga">Ti permette di mettere «Dr.» davanti al tuo nome di battaglia.</p>
           </div>
         </div>
       </div>

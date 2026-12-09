@@ -20,6 +20,9 @@ const prove: Record<string, () => Promise<{ default: ComponentType }>> = {
 const scelta = new URLSearchParams(location.search).get('hud') ?? HUD
 const Dentro = lazy(prove[scelta] ?? prove[HUD])
 
+/* Telefono (schermo stretto, deciso al caricamento): il racconto si accorcia a sei sezioni. */
+const TELEFONO = matchMedia('(max-width: 820px)').matches
+
 // id="top" sta sulla prima sezione (Apertura)
 export default function App() {
   const [sceso, setSceso] = useState(false)
@@ -41,17 +44,31 @@ export default function App() {
       </header>
 
       <main>
-        <Apertura />
-        <Viste />
-        <Elmo />
-        <Strati />
-        <Energia />
-        <Braccia />
-        <Micro />
-        <Gambe />
-        <Corredo />
-        <Suspense fallback={null}><Dentro /></Suspense>
-        <Nucleo />
+        {TELEFONO ? (
+          /* Telefono: sei sezioni, senza la vista da dentro l'elmo. */
+          <>
+            <Apertura />
+            <Elmo />
+            <Strati />
+            <Braccia />
+            <Micro />
+            <Nucleo />
+          </>
+        ) : (
+          <>
+            <Apertura />
+            <Viste />
+            <Elmo />
+            <Strati />
+            <Energia />
+            <Braccia />
+            <Micro />
+            <Gambe />
+            <Corredo />
+            <Suspense fallback={null}><Dentro /></Suspense>
+            <Nucleo />
+          </>
+        )}
       </main>
 
       <footer className="foot">
@@ -61,7 +78,7 @@ export default function App() {
           <li><a href="https://rocciagames.com" style={{ '--g': '#E3000F' } as CSSProperties} title="RocciaGames.com · gemma della Realtà"><i />Games</a></li>
           <li><a href="https://rocciacards.com" style={{ '--g': '#47BCF6' } as CSSProperties} title="RocciaCards.com · gemma dello Spazio"><i />Cards</a></li>
           <li><a href="https://rocciaelixir.com" style={{ '--g': '#A06BEB' } as CSSProperties} title="RocciaElixir.com · gemma del Potere"><i />Elixir</a></li>
-          <li className="ri-vuota" aria-hidden="true"><i /></li>
+          <li><a href="https://rocciakarats.com" style={{ '--g': '#FFD23F' } as CSSProperties} title="RocciaKarats.com · gemma della Mente"><i />Karats</a></li>
           <li><a href="./" aria-current="page" style={{ '--g': '#F28C28' } as CSSProperties} title="RocciaTech.com · gemma dell'Anima"><i />Tech</a></li>
         </ul></div></div>
       </footer>

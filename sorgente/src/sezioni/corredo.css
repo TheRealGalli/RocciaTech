@@ -275,3 +275,11 @@
   .s-corredo.is-fermo .cr-cappa{margin-left:0;left:auto}
   .s-corredo.is-fermo .cr-tasti{translate:none;left:auto;flex-wrap:wrap}
 }
+
+/* Targhetta del mantello: un'etichetta di avvertenze, come quelle cucite sui capi. */
+.s-corredo .cr-targa{background:#F2EEE6;border:2px solid #0A0A0A;outline:1px solid rgba(242,238,230,.5);outline-offset:3px;border-radius:3px;padding:0;color:#0A0A0A;max-width:34em}
+.s-corredo .cr-avv-testa{display:flex;align-items:center;gap:10px;margin:0;padding:9px 16px;background:#0A0A0A;color:#F2EEE6;font:400 clamp(17px,1.5vw,22px)/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
+.s-corredo .cr-avv-testa svg{color:#FFD23F;flex:none}
+.s-corredo .cr-avv-riga{margin:0;padding:11px 16px;font:700 clamp(12.5px,1vw,14.5px)/1.35 var(--body);font-stretch:condensed;letter-spacing:.045em;text-transform:uppercase;color:#0A0A0A;opacity:var(--tg)}
+.s-corredo .cr-avv-riga+.cr-avv-riga{border-top:1.5px solid #0A0A0A}
+@media (max-width:820px){.s-corredo .cr-targa{padding:0}}

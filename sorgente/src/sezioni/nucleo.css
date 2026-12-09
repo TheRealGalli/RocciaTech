@@ -158,8 +158,34 @@
 .s-nucleo .palco.colonna .x200-nota { font-size: 11px; letter-spacing: .1em; max-width: calc(var(--Hw2) * .56); white-space: normal; }
 
 @media (max-width: 820px) {
-  .s-nucleo { height: 720vh; }
+  .s-nucleo, .s-nucleo.leggero { height: 300vh; }
   .s-nucleo .titolo { width: calc(var(--Hw) * .86); font-size: calc(var(--Hw) * .09); }
+
+  /* telefono: una idea per schermata, e la sede si tocca */
+  .s-nucleo .palco.tel { touch-action: pan-y; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+  .s-nucleo .apri {
+    position: absolute; left: var(--pad); right: var(--pad); bottom: calc(8svh + env(safe-area-inset-bottom, 0px)); margin: 0;
+    font: 400 clamp(30px, 9.2vw, 42px)/1 var(--display); text-transform: uppercase; text-align: center; color: var(--ink);
+    text-shadow: 0 2px 22px #030303, 0 0 4px #030303; opacity: 0; pointer-events: none; z-index: 6;
+  }
+  .s-nucleo .tocca { position: absolute; left: 0; right: 0; top: calc(var(--giu) - 34px); height: 18px; margin: 0; pointer-events: none; z-index: 6; }
+  .s-nucleo .tocca span {
+    position: absolute; left: 50%; top: 0; transform: translateX(-50%); white-space: nowrap;
+    font: 500 11px/1.6 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--ink2);
+    opacity: 0; transition: opacity .35s ease;
+  }
+  .s-nucleo .tocca-invito::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--anima); box-shadow: 0 0 10px var(--anima); vertical-align: 1px; }
+  .s-nucleo .tocca-fuori { color: var(--anima) !important; }
+  .s-nucleo .palco.invita .tocca-invito,
+  .s-nucleo .palco.fuori .tocca-fuori { opacity: 1; }
+  /* il modulo esce dalla sede scivolando in basso, e rientra */
+  .s-nucleo .palco.tel .carica { transition: translate .55s cubic-bezier(.2,.8,.2,1), scale .55s cubic-bezier(.2,.8,.2,1), filter .45s ease; }
+  .s-nucleo .palco.tel.fuori .carica { translate: 0 calc(var(--Hw2) * .42); scale: .86; filter: opacity(0); }
+  .s-nucleo .palco.tel .dato { transition: filter .4s ease; }
+  .s-nucleo .palco.tel.fuori .dato { filter: opacity(.35); }
+  /* le tre frasi finali restano, una sotto l'altra */
+  .s-nucleo .palco.tel .frasi { display: flex; flex-direction: column; gap: 14px; bottom: auto; }
+  .s-nucleo .palco.tel .frase { position: relative; inset: auto; display: block; font-size: 19px; line-height: 1.45; }
 }
 
 /* meno movimento: tutto fermo e leggibile */

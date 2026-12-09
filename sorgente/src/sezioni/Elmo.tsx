@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useAvanza, tratto, dolce, lim, fermo, img } from '../roccia'
 import Ascii from '../Ascii'
@@ -141,9 +141,12 @@ function disegna(cx: CanvasRenderingContext2D, g: Griglia, da: number, a: number
   cx.globalAlpha = 1
 }
 
+/* Telefono (deciso al caricamento, come in App.tsx): regia più corta e una vista per schermata, con il dito. */
+const TEL = matchMedia('(max-width: 820px)').matches
+
 export default function Elmo() {
   if (fermo) return <ElmoFermo />
-  return <ElmoScena />
+  return TEL ? <ElmoTel /> : <ElmoScena />
 }
 
 function ElmoScena() {
@@ -384,6 +387,218 @@ function ElmoFermo() {
             <ul className="s-elmo__scheda s-elmo__scheda--quieta">{SCHEDA.map(r => <li key={r[0]}>{riga(r)}</li>)}</ul>
           </div>
         </div>
+        <p className="s-elmo__fine"><span>Sotto, due strati.</span></p>
+      </div>
+    </section>
+  )
+}
+
+/* ================= telefono =================
+   Tre viste, una idea per schermata: fronte (visiera chiusa) → aperto (visiera alzata) → nuca.
+   I passaggi sono gli stessi della versione larga (la foto si disfa in caratteri e si ricompone), ma qui sono guidati
+   da un solo numero v (0 fronte, 1 aperto, 2 nuca): lo scorrimento lo porta da 0 a 2; il dito può prenderlo in mano.
+   Al dito: trascinando di lato sull'elmo la vista segue il dito e al rilascio va alla vista vicina; un tocco passa
+   alla vista dopo; le tre linguette sotto l'elmo portano a una vista precisa. Lo scorrimento verticale resta libero
+   (touch-action: pan-y). Quando lo scorrimento arriva a un'altra vista, l'elmo torna da solo a seguire lo scorrimento.
+   I testi seguono la vista mostrata (cambiano solo quando cambia la vista: niente setState a ogni fotogramma). */
+const VISTE_TEL = [
+  { tab: 'Fronte', k: 'Elmo · visiera chiusa', h: 'Chiuso,\nnon ha finestre.', p: 'Visiera scura, una linea rossa. Tre telecamere sulla fronte guardano fuori; dentro, il King vede tutto.' },
+  { tab: 'Aperto', k: 'Elmo · visiera alzata', h: 'Uno schermo\nper occhio.', p: 'Sotto la visiera, due schermi e un microfono. La voce gira dentro l’elmo: ascolta e risponde.' },
+  { tab: 'Nuca', k: 'Elmo · dietro', h: 'Nessun\nangolo cieco.', p: 'Micro telecamere guardano dietro e ai lati: visione a 360 gradi. Connesso alla rete, ma decide da solo.' },
+] as const
+const VT = { apre: [0.24, 0.38] as const, gira: [0.58, 0.72] as const, fine: [0.9, 0.97] as const }
+const vistaDi = (v: number) => (v < 0.5 ? 0 : v < 1.5 ? 1 : 2)
+
+function ElmoTel() {
+  const sez = useRef<HTMLElement>(null)
+  const quadro = useRef<HTMLDivElement>(null)
+  const fronte = useRef<HTMLDivElement>(null)
+  const imA = useRef<HTMLImageElement>(null), imR = useRef<HTMLImageElement>(null)
+  const tela = useRef<HTMLCanvasElement>(null)
+  const [vista, setVista] = useState(0)
+  const M = useRef({
+    vs: 0, v: -1, griglia: null as Griglia | null, colore: '#F28C28', disegnato: '', tagli: new Map<HTMLElement, string>(),
+    presa: null as number | null, kPresa: 0,                        // vista tenuta dal dito, e la vista dello scorrimento in quel momento
+    corsa: null as null | { da: number; a: number | 'scorri'; t0: number; dur: number }, raf: 0, vista: 0, trascina: false,
+  })
+
+  const taglia = (el: HTMLElement | null, cp: string) => {
+    if (!el) return
+    const m = M.current.tagli
+    if (m.get(el) !== cp) { m.set(el, cp); el.style.clipPath = cp }
+  }
+  const pc = (x: number) => (lim(x) * 100).toFixed(2) + '%'
+
+  const ridisegna = (pA: number, pB: number, forza = false) => {
+    const m = M.current, c = tela.current, g = m.griglia
+    if (!c || !g) return
+    const chiave = pA > 0 && pA < 1 ? 'A' + pA.toFixed(4) : pB > 0 && pB < 1 ? 'B' + pB.toFixed(4) : ''
+    if (!forza && chiave === m.disegnato) return
+    m.disegnato = chiave
+    const cx = c.getContext('2d'); if (!cx) return
+    cx.clearRect(0, 0, c.width, c.height)
+    if (chiave[0] === 'A') disegna(cx, g, 0, 1, pA, true, m.colore)
+    else if (chiave[0] === 'B') disegna(cx, g, 1, 2, pB, false, m.colore)
+  }
+
+  // mostra la vista v (0..2): tagli delle foto, linea rossa, tela, testi
+  const mostra = (v: number, forza = false) => {
+    const m = M.current, el = sez.current
+    if (!el || (!forza && Math.abs(v - m.v) < 0.0005)) return
+    m.v = v
+    const pA = lim(v), pB = lim(v - 1)
+    const FvA = lim(fronteV(pA)), FnA = lim(fronteV(pA) - BANDA)
+    const FvB = lim(fronteV(pB)), FnB = lim(fronteV(pB) - BANDA)
+    taglia(fronte.current, FvA <= 0 ? 'none' : FvA >= 1 ? 'inset(0 0 100% 0)' : `inset(0 0 ${(6 + 88 * FvA).toFixed(2)}% 0)`)
+    taglia(imA.current, FnA <= 0 || FvB >= 1 ? 'inset(0 0 100% 0)' : `inset(${pc(1 - FnA)} ${pc(FvB)} 0 0)`)
+    taglia(imR.current, FnB <= 0 ? 'inset(0 0 0 100%)' : `inset(0 0 0 ${pc(1 - FnB)})`)
+    el.style.setProperty('--f1', (1 - tratto(FvA, 0.36, 0.5)).toFixed(3))
+    el.style.setProperty('--vv', (v / 2).toFixed(4))                 // indicatore sotto le linguette
+    ridisegna(pA, pB, forza)
+    const k = vistaDi(v)
+    if (k !== m.vista) { m.vista = k; el.dataset.fase = String(k + 1); setVista(k) }
+  }
+
+  // corsa animata verso una vista (o di ritorno allo scorrimento): un rAF solo finché dura
+  const corri = (a: number | 'scorri') => {
+    const m = M.current
+    const meta = a === 'scorri' ? m.vs : a
+    m.corsa = { da: m.v, a, t0: performance.now(), dur: 380 + 420 * Math.min(2, Math.abs(meta - m.v)) }
+    if (!m.raf) m.raf = requestAnimationFrame(passo)
+  }
+  const passo = (ora: number) => {
+    const m = M.current, c = m.corsa
+    m.raf = 0
+    if (!c) return
+    const e = dolce(lim((ora - c.t0) / c.dur)), meta = c.a === 'scorri' ? m.vs : c.a
+    mostra(c.da + (meta - c.da) * e)
+    if (e < 1) m.raf = requestAnimationFrame(passo)
+    else m.corsa = null
+  }
+  const vai = (k: number) => {
+    const m = M.current
+    m.presa = k; m.kPresa = vistaDi(m.vs)
+    sez.current?.classList.add('s-elmo--usato')
+    corri(k)
+  }
+
+  useAvanza(sez, 'scena', (t, el) => {
+    const m = M.current
+    m.vs = tratto(t, ...VT.apre) + tratto(t, ...VT.gira)
+    el.style.setProperty('--fine', dolce(tratto(t, ...VT.fine)).toFixed(3))
+    el.style.setProperty('--c', (1 - dolce(tratto(t, ...VT.fine))).toFixed(3))
+    // il dito tiene una vista finché lo scorrimento non arriva a un'altra; poi si torna a seguire lo scorrimento
+    if (m.presa !== null && vistaDi(m.vs) !== m.kPresa) { m.presa = null; corri('scorri'); return }
+    if (m.presa === null && !m.corsa && !m.trascina) mostra(m.vs)
+  })
+
+  // griglia rada (densità ≤ 1,5, celle da 7px): si ricampiona quando arriva una foto o cambia la misura
+  useEffect(() => {
+    const q = quadro.current, sz = sez.current, c = tela.current; if (!q || !sz || !c) return
+    const imF = q.querySelector<HTMLImageElement>('.s-elmo__foto--fronte img')
+    const foto = [imF, imA.current, imR.current]
+    const misura = () => {
+      const lato = q.clientWidth; if (!lato) return
+      const dpr = Math.min(devicePixelRatio || 1, DPR_MAX)
+      c.width = Math.round(lato * dpr); c.height = Math.round(lato * dpr)
+      const S = lato * 0.88 * dpr, o = lato * 0.06 * dpr, cwCss = 7
+      const col = Math.max(1, Math.floor(S / dpr / cwCss)), rig = Math.max(1, Math.floor(S / dpr / (cwCss * 1.25)))
+      const n = col * rig, jit = new Float32Array(n), vel = new Float32Array(n)
+      for (let i = 0; i < n; i++) { jit[i] = RITARDO * caso(i, 1); vel[i] = 0.6 + 0.8 * caso(i, 2) }
+      const m = M.current
+      m.colore = getComputedStyle(sz).getPropertyValue('--anima').trim() || '#F28C28'
+      m.griglia = { col, rig, cw: S / col, ch: S / rig, o, S, luce: foto.map(im => campiona(im, col, rig)), jit, vel }
+      const cx = c.getContext('2d')
+      if (cx) { cx.font = `500 ${(S / rig).toFixed(1)}px "JetBrains Mono",ui-monospace,monospace`; cx.textAlign = 'center'; cx.textBaseline = 'middle' }
+      m.disegnato = '*'
+      mostra(m.v < 0 ? m.vs : m.v, true)
+    }
+    let attesa = 0
+    const presto = () => { cancelAnimationFrame(attesa); attesa = requestAnimationFrame(misura) }
+    const ro = new ResizeObserver(presto); ro.observe(q)
+    for (const im of foto) im?.addEventListener('load', presto)
+    document.fonts?.load('500 12px "JetBrains Mono"').then(presto, () => {})
+    return () => { ro.disconnect(); cancelAnimationFrame(attesa); cancelAnimationFrame(M.current.raf); M.current.raf = 0; for (const im of foto) im?.removeEventListener('load', presto) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // il dito sull'elmo: trascinare di lato fa scorrere le viste, un tocco passa alla vista dopo
+  useEffect(() => {
+    const q = quadro.current; if (!q) return
+    let id = -1, x0 = 0, y0 = 0, t0 = 0, base = 0, oriz = false, via = false
+    const giu = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return
+      id = e.pointerId; x0 = e.clientX; y0 = e.clientY; t0 = performance.now(); oriz = false; via = false
+    }
+    const muovi = (e: PointerEvent) => {
+      if (e.pointerId !== id || via) return
+      const dx = e.clientX - x0, dy = e.clientY - y0, m = M.current
+      if (!oriz) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { via = true; return }
+        if (Math.abs(dx) < 10) return
+        oriz = true; m.trascina = true; m.corsa = null; base = m.v
+        sez.current?.classList.add('s-elmo--usato')
+      }
+      mostra(lim(base - dx / (q.clientWidth * 0.55), 0, 2))       // verso sinistra: vista dopo
+    }
+    const su = (e: PointerEvent) => {
+      if (e.pointerId !== id) return
+      id = -1
+      const m = M.current, dx = e.clientX - x0, dy = e.clientY - y0
+      if (oriz) {
+        m.trascina = false
+        const k = Math.abs(dx) > 36 ? (dx < 0 ? Math.min(2, Math.floor(base + 1e-3) + 1) : Math.max(0, Math.ceil(base - 1e-3) - 1)) : Math.round(m.v)
+        vai(lim(k, 0, 2))
+      } else if (e.type === 'pointerup' && !via && Math.abs(dx) < 10 && Math.abs(dy) < 10 && performance.now() - t0 < 500) {
+        vai((vistaDi(m.v) + 1) % 3)                                   // tocco: vista dopo (dalla nuca si torna alla fronte)
+      }
+    }
+    q.addEventListener('pointerdown', giu); q.addEventListener('pointermove', muovi)
+    q.addEventListener('pointerup', su); q.addEventListener('pointercancel', su)
+    return () => {
+      q.removeEventListener('pointerdown', giu); q.removeEventListener('pointermove', muovi)
+      q.removeEventListener('pointerup', su); q.removeEventListener('pointercancel', su)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return (
+    <section className="s-elmo s-elmo--tel" id="elmo" ref={sez} data-fase="1" aria-label="L’elmo: fronte, visiera alzata, nuca">
+      <div className="s-elmo__fermo">
+        <div className="s-elmo__quadro" ref={quadro} role="group" aria-label="Elmo: trascina di lato o tocca per cambiare vista">
+          <div className="s-elmo__foto s-elmo__foto--fronte" ref={fronte}>
+            <Ascii src={img('elmo-fronte')} alt="L’elmo chiuso: visiera scura con una linea rossa, tre telecamere sulla fronte" />
+          </div>
+          <div className="s-elmo__piano">
+            <img ref={imA} className="s-elmo__foto s-elmo__foto--aperto" src={img('elmo-aperto')} width={1024} height={1024}
+              alt="L’elmo aperto: dentro due piccoli schermi, l’imbottitura e un microfono" loading="lazy" decoding="async" draggable={false} />
+            <img ref={imR} className="s-elmo__foto s-elmo__foto--retro" src={img('elmo-retro')} width={1024} height={1024}
+              alt="La nuca dell’elmo: una ventola dietro la griglia e la presa dati" loading="lazy" decoding="async" draggable={false} />
+            <i className="s-elmo__respiro" aria-hidden="true" />
+          </div>
+          <canvas ref={tela} className="s-elmo__tela" aria-hidden="true" />
+          <span className="s-elmo__invito" aria-hidden="true"><b>‹</b> Trascina o tocca <b>›</b></span>
+        </div>
+
+        <div className="s-elmo__linguette" role="tablist" aria-label="Viste dell’elmo">
+          {VISTE_TEL.map((x, k) => (
+            <button key={k} type="button" role="tab" aria-selected={vista === k} className={vista === k ? 'attiva' : undefined} onClick={() => vai(k)}>
+              <b>0{k + 1}</b> {x.tab}
+            </button>
+          ))}
+          <i className="s-elmo__indice" aria-hidden="true" />
+        </div>
+
+        <div className="s-elmo__testi" aria-live="polite">
+          {VISTE_TEL.map((x, k) => (
+            <div key={k} className={`s-elmo__vista${vista === k ? ' attiva' : ''}`} aria-hidden={vista !== k}>
+              <span className="eyebrow">{x.k}</span>
+              <h2 className="s-elmo__h">{x.h}</h2>
+              <p className="s-elmo__p">{x.p}</p>
+            </div>
+          ))}
+        </div>
+
         <p className="s-elmo__fine"><span>Sotto, due strati.</span></p>
       </div>
     </section>

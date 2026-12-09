@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useAvanza, tratto, dolce, lim, img, fermo } from '../roccia'
 import './micro.css'
 
@@ -27,6 +27,12 @@ const PERNO = { x: 0.5, y: 0.95 }         // la figura ruota attorno ai piedi
 const MC = 108, MR = 144                  // maschera fissa (un pixel ogni 8 della foto) per piazzare i punti e tracciare la mira
 const TRATTEGGIO = [10, 8], PIENO: number[] = []
 const AMBRA = '#F28C28', BIANCO = '#FFE9D2', ROSSO = '#FF2A2A'
+/* Telefono (deciso al caricamento, come in App): figura più grande, racconto più corto e un colpo al tocco.
+   Tocchi un punto dello schermo: lì c'è chi spara. La mira corre al petto, i micropropulsori dal lato di chi spara
+   spingono, la figura scarta, quelli dall'altro lato la fermano; il colpo passa dove stava, poi lei torna in asse. */
+const TEL = matchMedia('(max-width: 820px)').matches
+const DUR_TIRO = 1500                     // ms di un colpo al tocco
+type Tiro = { t0: number; tx: number; ty: number; cx: number; cy: number; dir: number; amp: number; ox: number }
 
 // --- fasi della scena: un solo vettore riscritto a ogni passo, letto sia dalla tela sia dal CSS
 const F = new Float32Array(32)
@@ -68,6 +74,16 @@ function fasi(t: number) {
   F[SALTO] = pC
   F[FC] = pC > 0 && pC < 1 ? Math.max(lim(pC * 25) * (1 - tratto(pC, 0.08, 0.35)), 0.6 * lim((pC - 0.78) / 0.06) * (1 - tratto(pC, 0.9, 1))) : 0
   F[15] = tratto(t, 0.925, 0.955); F[16] = dolce(tratto(t, 0.95, 0.985)); F[17] = tratto(t, 0.965, 0.99)
+}
+/** Un colpo al tocco, p = 0..1: scarto, getti di partenza (lato di chi spara) e di frenata (lato opposto), mira, proiettile. */
+const TR = { off: 0, lancio: 0, frena: 0, mira: 0, via: 0, colpo: 0, ombra: 0 }
+function tiroIn(p: number) {
+  const s = tratto(p, 0.1, 0.32), r = dolce(tratto(p, 0.62, 1))
+  TR.off = (1 - (1 - s) ** 3) * (1 - r)
+  TR.lancio = p > 0.1 && p < 0.3 ? lim((p - 0.1) * 30) * (1 - tratto(p, 0.16, 0.3)) : 0
+  TR.frena = p > 0.26 && p < 0.42 ? 0.9 * Math.sin(Math.PI * (p - 0.26) / 0.16) : 0
+  TR.mira = dolce(tratto(p, 0, 0.12)); TR.via = 1 - tratto(p, 0.52, 0.66)
+  TR.colpo = tratto(p, 0.24, 0.5); TR.ombra = p > 0.2 && p < 0.62 ? 0.18 * (1 - tratto(p, 0.45, 0.62)) * tratto(p, 0.2, 0.26) : 0
 }
 const attivo = (t: number) => (t > 0.3 && t < 0.41) || (t > 0.51 && t < 0.62) || (t > 0.712 && t < 0.79) || (t > 0.93 && t < 0.985)
 
@@ -133,6 +149,13 @@ export default function Micro() {
   const scena = useRef<HTMLDivElement>(null), tela = useRef<HTMLCanvasElement>(null), conta = useRef<HTMLSpanElement>(null)
   const passo = useRef<(t: number) => void>(() => {})
   const cache = useRef(new Float32Array(NOMI.length).fill(-9))
+  const spara = useRef<(x: number, y: number) => void>(() => {})
+  const [usato, setUsato] = useState(false)                        // l'invito «Tocca» sparisce dopo il primo colpo
+  const tocca = (e: React.MouseEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    spara.current(e.clientX - r.left, e.clientY - r.top)
+    if (!usato) setUsato(true)
+  }
 
   useAvanza(ref, 'scena', (t, el) => {
     if (fermo) return
@@ -160,6 +183,7 @@ export default function Micro() {
     let f = 10, cw = 6, ch = 11, righe = 0, font = ''
     let rigaA: string[] = [], rigaB: string[] = [], xA = new Float32Array(0), xB = new Float32Array(0)
     let tt = fermo ? 1 : 0, vista = false, anim = 0, finoA = 0, ultimoConto = -1
+    let tiro: Tiro | null = null, oxScorre = 0
 
     // --- maschera fissa e punti: una volta sola, appena la foto è leggibile
     const prepara = () => {
@@ -177,13 +201,13 @@ export default function Micro() {
       try { if (!maschera) prepara() } catch { return }
       Ws = sc.clientWidth; Hs = sc.clientHeight
       if (!Ws || !Hs) return
-      const telefono = Ws < 820
+      const telefono = Ws <= 820
       dpr = Math.min(devicePixelRatio || 1, 1.5)
       c.width = Math.round(Ws * dpr); c.height = Math.round(Hs * dpr)
       // riquadro della figura (px CSS), proporzione della foto 3:4
       let centro: number
       if (fermo) { bh = Math.min(Hs - 40, (Ws * 0.8) / 0.75); centro = Ws * 0.5; by = (Hs - bh) / 2 }
-      else if (telefono) { const giu = Hs * 0.57; bh = Math.min(giu - 59, (Ws * 0.7) / 0.75); centro = Ws * 0.58; by = 59 + (giu - 59 - bh) / 2 }
+      else if (telefono) { const giu = Hs * 0.6; bh = Math.min(giu - 59, (Ws * 0.95) / 0.75); centro = Ws * 0.56; by = 59 + (giu - 59 - bh) / 2 }
       else { bh = Math.min(Hs * 0.9 - 51, (Ws * 0.42) / 0.75); centro = Ws * 0.64; by = 51 + (Hs - 51 - bh) / 2 }
       bw = bh * 0.75; bx = centro - bw / 2
       A = (telefono ? 0.14 : 0.22) * bw; D = telefono ? 0.42 : 0.5
@@ -237,12 +261,18 @@ export default function Micro() {
       cx.setTransform(dpr, 0, 0, dpr, 0, 0)
       cx.clearRect(0, 0, Ws, Hs)
       cx.font = font; cx.textBaseline = 'top'; cx.textAlign = 'left'
-      const ox = fermo ? 0 : F[2] * A - F[10] * D * bw
+      oxScorre = fermo ? 0 : F[2] * A - F[10] * D * bw
+      // colpo al tocco (telefono): si somma alla scena guidata dallo scorrimento
+      const pT = tiro ? (ora - tiro.t0) / DUR_TIRO : 1
+      if (tiro && pT >= 1) tiro = null
+      if (tiro) tiroIn(lim(pT)); else { TR.off = TR.lancio = TR.frena = TR.ombra = 0 }
+      const ox = oxScorre + (tiro ? tiro.dir * tiro.amp * TR.off : 0)
       const oy = fermo ? 0 : -0.06 * bh * Math.sin(Math.PI * F[SALTO])
       const ang = fermo ? 0 : F[6] * Math.PI / 180
 
       // l'ombra di dove stava, mentre il colpo passa
       if (F[OMBRA] > 0.005) { cx.translate(bx, by); figura(righe, F[OMBRA], 0); cx.setTransform(dpr, 0, 0, dpr, 0, 0) }
+      if (tiro && TR.ombra > 0.005) { cx.translate(bx + tiro.ox, by); figura(righe, TR.ombra, 0); cx.setTransform(dpr, 0, 0, dpr, 0, 0) }
 
       // figura nel suo sistema: spostata, sollevata, ruotata attorno ai piedi
       const pxp = bx + ox + PERNO.x * bw, pyp = by + oy + PERNO.y * bh
@@ -252,13 +282,15 @@ export default function Micro() {
       if (fino < righe && rigaA[fino]) { cx.fillStyle = BIANCO; cx.globalAlpha = 0.85; cx.fillText(rigaA[fino], xA[fino], fino * ch) }   // il fronte della scrittura
 
       // micropropulsori
-      const L = F[L_], fF = F[FF], fR1 = F[FR1], fR2 = F[FR2], fS = F[FS], fC = F[FC]
+      const L0 = F[L_], fF = F[FF], fR1 = F[FR1], fR2 = F[FR2], fS = F[FS], fC = F[FC]
+      const tL = TR.lancio, tB = TR.frena, avanti = tiro ? tiro.dir > 0 : true   // avanti: si sposta a destra, spingono quelli davanti
+      const L = tiro ? 1 : L0                                         // durante un colpo si vedono tutti
       const momento = !fermo && tratto(t, 0.27, 0.3) > 0 && t < 0.99
       const lato = Math.max(1.6, cw * 0.42)
       let accesi = 0
       for (let i = 0; i < P.n; i++) {
         const sg = P.soglia[i]; if (sg > L) continue
-        accesi++
+        if (sg <= L0) accesi++
         const u = P.u[i], y = P.y[i], x0 = P.x[i] * bw, y0 = y * bh
         let a = 0
         if (fF && u < 0.35) a = fF
@@ -266,7 +298,9 @@ export default function Micro() {
         if (fR2 && u < 0.38 && y < 0.6) a = fR2
         if (fS && u < 0.45) a = fS
         if (fC && y > 0.86) a = fC
-        const lampo = L < 1 ? lim(1 - (L - sg) / 0.05) : 0
+        if (tL && (avanti ? u < 0.4 : u > 0.6) && tL > a) a = tL
+        if (tB && (avanti ? u > 0.6 : u < 0.4) && tB > a) a = tB
+        const lampo = L0 < 1 && sg <= L0 ? lim(1 - (L0 - sg) / 0.05) : 0
         const fuoco = a > lampo ? a : lampo
         cx.fillStyle = AMBRA; cx.globalAlpha = momento ? 0.32 + 0.68 * a : 0.85
         cx.fillRect(x0 - lato / 2, y0 - lato / 2, lato, lato)
@@ -278,7 +312,7 @@ export default function Micro() {
       }
 
       // getti: brevissimi, in caratteri, dalla parte dove esce la spinta
-      if (fF || fR1 || fR2 || fS) {
+      if (fF || fR1 || fR2 || fS || tL || tB) {
         cx.fillStyle = BIANCO
         for (let i = 0; i < P.n; i++) {
           if (P.soglia[i] > L) continue
@@ -288,6 +322,8 @@ export default function Micro() {
           else if (fR1 && u > 0.62 && y < 0.6) { a = fR1; dx = 1 }      // raddrizzano: escono dietro, spingono avanti la parte alta
           else if (fR2 && u < 0.38 && y < 0.6) { a = fR2; dx = -1 }     // assestamento: un colpo davanti
           else if (fS && u < 0.45) { a = fS; dx = -1 }                  // fine dello scarto: tutti quelli davanti insieme, frenano pulito
+          else if (tL && (avanti ? u < 0.4 : u > 0.6)) { a = tL; dx = avanti ? -1 : 1 }   // colpo al tocco: spingono dal lato di chi spara
+          else if (tB && (avanti ? u > 0.6 : u < 0.4)) { a = tB; dx = avanti ? 1 : -1 }   // e dall'altro lato frenano
           if (!a) continue
           const tremo = 0.75 + 0.25 * Math.sin(i * 3.1 + ora * 0.06)
           const n = Math.min(GETTO.length, Math.round(a * GETTO.length * tremo)); if (!n) continue
@@ -338,6 +374,25 @@ export default function Micro() {
           cx.beginPath(); cx.moveTo(x0 + (x1 - x0) * c0, Hs * c0); cx.lineTo(x0 + (x1 - x0) * q, Hs * q); cx.stroke()
         }
       }
+      // colpo al tocco: mirino dove hai toccato, mira tratteggiata fino al petto, il proiettile passa dove stava
+      if (tiro && TR.via > 0) {
+        const { tx, ty, cx: px0, cy: py0 } = tiro
+        const vx = px0 - tx, vy = py0 - ty, dl = Math.hypot(vx, vy) || 1, lung = Math.max(Ws, Hs) * 1.6
+        const ux = vx / dl, uy = vy / dl
+        cx.strokeStyle = ROSSO; cx.lineWidth = 1.5; cx.globalAlpha = TR.via
+        cx.beginPath(); cx.arc(tx, ty, 9, 0, Math.PI * 2)
+        cx.moveTo(tx - 15, ty); cx.lineTo(tx - 4, ty); cx.moveTo(tx + 4, ty); cx.lineTo(tx + 15, ty)
+        cx.moveTo(tx, ty - 15); cx.lineTo(tx, ty - 4); cx.moveTo(tx, ty + 4); cx.lineTo(tx, ty + 15); cx.stroke()
+        cx.lineWidth = 1.25; cx.globalAlpha = 0.85 * TR.via; cx.setLineDash(TRATTEGGIO)
+        const fino = Math.max(TR.mira * dl, TR.colpo * lung)
+        cx.beginPath(); cx.moveTo(tx + ux * 12, ty + uy * 12); cx.lineTo(tx + ux * fino, ty + uy * fino); cx.stroke()
+        cx.setLineDash(PIENO)
+        if (TR.colpo > 0 && TR.colpo < 1) {
+          const d1 = TR.colpo * lung, d0 = Math.max(12, d1 - 70)
+          cx.globalAlpha = TR.via; cx.lineWidth = 2.5; cx.strokeStyle = BIANCO
+          cx.beginPath(); cx.moveTo(tx + ux * d0, ty + uy * d0); cx.lineTo(tx + ux * d1, ty + uy * d1); cx.stroke()
+        }
+      }
       cx.globalAlpha = 1
 
       // contatore: si riscrive solo quando cambia il numero
@@ -348,7 +403,16 @@ export default function Micro() {
     // --- ciclo breve: solo mentre un getto è acceso e da poco si è scorso; fermo fuori schermo
     const giro = (ora: number) => {
       anim = 0; disegna(tt, ora)
-      if (vista && attivo(tt) && ora < finoA) anim = requestAnimationFrame(giro)
+      if (vista && ((attivo(tt) && ora < finoA) || tiro)) anim = requestAnimationFrame(giro)
+    }
+    // un tocco: chi spara è lì; la figura scarta dalla parte opposta, senza uscire dallo schermo
+    spara.current = (x: number, y: number) => {
+      if (!righe || !P || fermo) return
+      const cx0 = bx + oxScorre + MIRA.x * bw, cy0 = by + MIRA.y * bh
+      const dir = x < cx0 ? 1 : -1, centro = bx + oxScorre + 0.5 * bw
+      const amp = Math.max(0.1 * bw, Math.min(0.3 * bw, dir > 0 ? 0.8 * Ws - centro : centro - 0.2 * Ws))
+      tiro = { t0: performance.now(), tx: x, ty: y, cx: cx0, cy: cy0, dir, amp, ox: oxScorre }
+      if (!anim && vista) anim = requestAnimationFrame(giro)
     }
     passo.current = (t: number) => {
       tt = t
@@ -367,7 +431,7 @@ export default function Micro() {
     document.fonts?.load('500 12px "JetBrains Mono"').then(misura, () => {})
     return () => {
       cancelAnimationFrame(anim); io.disconnect(); ro.disconnect()
-      foto.removeEventListener('load', misura); passo.current = () => {}
+      foto.removeEventListener('load', misura); passo.current = () => {}; spara.current = () => {}
     }
   }, [])
 
@@ -377,12 +441,58 @@ export default function Micro() {
 
   return (
     <section ref={ref} className={`s-micro${fermo ? ' mc-fermo' : ''}`} id="micro" aria-labelledby="micro-titolo">
-      <div className="mc-scena" ref={scena}>
+      <div className="mc-scena" ref={scena} onClick={TEL && !fermo ? tocca : undefined}>
         <canvas ref={tela} className="mc-tela" aria-hidden="true" />
 
         <p className="mc-conta" aria-hidden="true"><span ref={conta}>000</span><small>Sotto le placche</small></p>
 
-        {!fermo && (
+        {!fermo && TEL && (
+          <>
+            <p className={`mc-invito${usato ? ' usato' : ''}`} aria-hidden="true">Tocca lo schermo.<br />Spari tu.</p>
+
+            <header className="mc-intro">
+              <p className="eyebrow">Micropropulsori</p>
+              <h2 id="micro-titolo" className="h2">Più di 150.<br /><span className="mc-cavo">Non ne vedi nessuno.</span></h2>
+              <p className="lead">Stanno sotto le placche, dappertutto. Ognuno spinge poco.</p>
+            </header>
+
+            <div className="mc-m mc-frena">
+              <p className="mc-parola">Frenano.</p>
+              <p className="mc-nota">Spinte brevi contro lo slancio. Ti fermi dove decidi tu.</p>
+            </div>
+
+            <div className="mc-m mc-raddr">
+              <p className="mc-parola">Raddrizzano.</p>
+              <p className="mc-nota">Se perdi l’equilibrio, ti rimettono dritto.</p>
+            </div>
+
+            <div className="mc-m mc-sposta">
+              <p className="mc-parola">
+                <span className="mc-ombra" aria-hidden="true">Ti tengono in asse.</span>
+                <span className="mc-vera">Ti tengono in asse.</span>
+              </p>
+              <p className="mc-nota">Tu ti sposti. Loro tengono la linea.</p>
+            </div>
+
+            <div className="mc-m mc-chiave">
+              <p className="mc-frase">
+                {parole('Non schiva il proiettile.', 0)}
+                <span className="mc-ambra">{parole('Anticipa chi spara.', 4)}</span>
+              </p>
+              <ul className="mc-righe">
+                <li style={{ '--i': 0 } as CSSProperties}>L’elmo legge la mira prima dello sparo.</li>
+              </ul>
+            </div>
+
+            <div className="mc-m mc-fine">
+              <p className="mc-salto">Sotto i piedi, una spinta in più per il salto.</p>
+              <p className="mc-volo">Non per volare.</p>
+              <p className="mc-nota">Il palmo colpisce. Questi correggono. Decidi sempre tu.</p>
+            </div>
+          </>
+        )}
+
+        {!fermo && !TEL && (
           <>
             <header className="mc-intro">
               <p className="eyebrow">Micropropulsori</p>

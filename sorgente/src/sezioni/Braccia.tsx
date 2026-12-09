@@ -24,6 +24,31 @@ const PASSAGGI = [0.47, 0.61]       // il quadrato del logo è a metà schermo q
 const BUIO = 0.78                   // dopo questa soglia niente più eventi sul disco
 const CAMPO_DA = 0.26, CAMPO_A = 0.85   // fuori da qui il campo ASCII non gira
 
+/* ---------- Telefono (≤ 820px, deciso al caricamento come in App.tsx) ----------
+   Scena di 300vh, senza il braccio: la mano è già in salita, poi una frase per schermata e un uso alla volta.
+   Il tempo del telefono (tp) si traduce nel tempo della scena larga (t) con una mappa a tratti: così campo ASCII,
+   soglie e buio restano quelli di sempre, solo più vicini. Al dito: toccando il palmo parte un colpo. */
+const TEL = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 820px)').matches && !fermo
+const MAPPA: [number, number][] = [[0, 0.27], [0.12, 0.32], [0.30, 0.328], [0.48, 0.466], [0.66, 0.606], [0.86, 0.776], [0.95, 0.94], [1, 0.95]]
+const mappa = (tp: number) => {
+  for (let k = 1; k < MAPPA.length; k++) {
+    const [a, x] = MAPPA[k - 1], [b, y] = MAPPA[k]
+    if (tp <= b) return x + (y - x) * tratto(tp, a, b)
+  }
+  return MAPPA[MAPPA.length - 1][1]
+}
+// schermate del telefono: [entra da, entra a, esce da, esce a] in tempo del telefono
+const SCHERMATE: [number, number, number, number][] = [
+  [-1, 0, 0.14, 0.18],        // Nel palmo, il propulsore principale
+  [0.18, 0.24, 0.27, 0.30],   // Non serve a volare. Serve a colpire.
+  [0.30, 0.34, 0.45, 0.48],   // Scarica
+  [0.48, 0.52, 0.63, 0.66],   // Colpisce
+  [0.66, 0.70, 0.84, 0.87],   // Accende l'aria
+]
+const INVITO: [number, number] = [0.06, 0.84]   // quando si vede «Tocca il palmo» (tempo del telefono)
+/* colpi al tocco: un globo azzurro in caratteri parte dal palmo, con una scia breve */
+const DUR_COLPO = 720, MAX_COLPI = 4
+
 /* Posizioni misurate sulle immagini, in percentuale della loro larghezza/altezza. */
 // braccio 864×1152: motore di spalla (451,188), motore di gomito (289,518), griglie (375,745)
 // propulsore 1024×1024: disco al centro (511,595), raggio esterno circa 95 px; mano tra x 15% e 88%, polso in basso a sinistra
@@ -206,7 +231,9 @@ export default function Braccia() {
   const stato = useRef({
     n: fermo ? 3 : 0, eventi: [] as Evento[], giro: 0, attese: [] as number[],
     t: 0, tScroll: 0, tEvento: -1e9, tColpo: -1e9, visibile: false,
+    colpi: [] as number[], usato: false,
   })
+  const schermate = useRef<(HTMLDivElement | null)[]>([])
   const campo = useRef<Campo>({
     g: null, W: 0, H: 0, cw: 10, ch: 17, cols: 0, rows: 0, stretto: false,
     seme: new Float32Array(0), file: [], pieno: new Uint8Array(6),
@@ -328,7 +355,7 @@ export default function Braccia() {
   /* dove sta il blocco di testo: lì sotto il campo si dirada */
   const misuraTesto = (ora: number) => {
     const C = campo.current
-    const T = sez.current?.querySelector<HTMLElement>('.b-testo2'), c = campoTela.current
+    const T = sez.current?.querySelector<HTMLElement>(TEL ? '.b-tel' : '.b-testo2'), c = campoTela.current
     C.tTesto = ora
     if (!T || !c) return
     const R = T.getBoundingClientRect(), Q = c.getBoundingClientRect()
@@ -341,7 +368,11 @@ export default function Braccia() {
     const s = stato.current, C = campo.current
     C.giro = 0
     const t = s.t
-    if (fermo || !s.visibile || t < CAMPO_DA || t > CAMPO_A) {
+    const ora0 = performance.now()
+    let nc = 0
+    for (const c of s.colpi) if (ora0 - c < DUR_COLPO) s.colpi[nc++] = c   // colpi al tocco ancora in volo
+    s.colpi.length = nc
+    if (fermo || !s.visibile || ((t < CAMPO_DA || t > CAMPO_A) && !nc)) {
       if (C.sporco && C.g) { C.g.clearRect(0, 0, C.W, C.H); C.sporco = false }
       return
     }
@@ -349,7 +380,7 @@ export default function Braccia() {
     const ora = performance.now()
     // a pieno ritmo solo mentre si scorre o durante un evento; altrimenti al massimo 30 volte al secondo
     const vivace = ora - s.tScroll < 300 || ora - s.tEvento < 1400
-    if (!vivace && ora - C.ultimo < 32) return
+    if (!vivace && !nc && ora - C.ultimo < (TEL ? 50 : 32)) return
     C.ultimo = ora
     if (C.cambia && !prepara()) return
     if (ora - C.tTesto > 250) misuraTesto(ora)
@@ -420,6 +451,15 @@ export default function Braccia() {
     const yq0 = (stretto ? 0.5 : 0.62) * H, pend = stretto ? 0 : -0.24 * H / W
     const Yq = yq0 + pend * Xq
     const { logoA, logoW } = C
+
+    // colpi al tocco: posizione del globo (gx, gy), direzione (dirx, diry), quanto ha percorso (gd)
+    const [dirx, diry] = unita(0.32, -1)
+    const Lc = cy + 0.25 * H, rgC = 2.2 * ch
+    const CG = s.colpi.map(c0 => {
+      const u = (ora - c0) / DUR_COLPO
+      const gd = r0 + (Lc - r0) * Math.pow(u, 1.25)
+      return { u, gd, gx: cx + dirx * gd, gy: cy + diry * gd, rg: rgC * (1 + 0.5 * Math.min(1, u * 4)) }
+    })
 
     const { tx0, tx1, ty0, ty1 } = C
     for (let j = 0; j < rows; j++) {
@@ -514,12 +554,32 @@ export default function Braccia() {
           }
         }
 
+        // colpi al tocco: nucleo bianco freddo, alone azzurro, scia che si disfa dietro
+        let colpo = false
+        for (const k of CG) {
+          const ex = x - k.gx, ey = y - k.gy, dG = Math.sqrt(ex * ex + ey * ey)
+          if (dG < k.rg) {
+            const v = 1 - 0.45 * dG / k.rg
+            if (v > I) { I = v; acc = dG < k.rg * 0.5 ? 5 : 4; colpo = true }
+            continue
+          }
+          const lu = ex * dirx + ey * diry                    // lungo la direzione (negativo = dietro il globo)
+          const lsc = 0.55 * H * Math.min(1, k.u * 3)         // lunghezza della scia
+          if (lu < 0 && lu > -lsc) {
+            const nu = Math.abs(ex * diry - ey * dirx), f = 1 + lu / lsc
+            if (nu < k.rg * (0.25 + 0.75 * f) && sd < 0.35 + 0.6 * f) {
+              const v = (0.25 + 0.6 * f) * (1 - 0.6 * nu / k.rg) * (1 - 0.6 * k.u)
+              if (v > I) { I = v; acc = v > 0.55 ? 4 : 0; colpo = true }
+            }
+          }
+        }
+
         if (I < 0.06) continue
         I *= spinta
         // sotto il testo il campo si dirada e perde gli accenti
         const rx = x < tx0 ? tx0 - x : x > tx1 ? x - tx1 : 0
         const dd = rx > ry ? rx : ry
-        if (dd < 40) { I *= 0.22 + (0.78 * dd) / 40; acc = 0 }
+        if (dd < 40 && !colpo) { I *= 0.22 + (0.78 * dd) / 40; acc = 0 }
         let idx = (I * 10 + (sd - 0.5) * 0.8) | 0
         if (idx <= 0) continue
         if (idx > 10) idx = 10
@@ -557,6 +617,21 @@ export default function Braccia() {
     avviaCampo()
   }
 
+  /* Telefono: un tocco sul palmo fa partire un colpo (solo mentre la mano è in scena). */
+  const spara = () => {
+    const s = stato.current
+    if (!TEL || s.t < 0.27 || s.t > BUIO) return
+    if (s.colpi.length >= MAX_COLPI) s.colpi.shift()
+    s.colpi.push(performance.now())
+    if (!s.usato) { s.usato = true; sez.current?.setAttribute('data-usato', '') }
+    evento(1)
+    scossa.current?.animate(
+      [{ transform: 'translate3d(0,0,0) scale(1)' }, { transform: 'translate3d(0,2.2%,0) scale(.97)' }, { transform: 'translate3d(0,0,0) scale(1)' }],
+      { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)', composite: 'add' }
+    )
+    try { navigator.vibrate?.(12) } catch { /* niente vibrazione: va bene così */ }
+  }
+
   /* Misure delle tele, visibilità della sezione, pulizia. */
   useEffect(() => {
     if (fermo) return
@@ -592,8 +667,21 @@ export default function Braccia() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useAvanza(sez, 'scena', (t, el) => {
+  useAvanza(sez, 'scena', (tv, el) => {
     if (fermo) return
+    let t = tv
+    if (TEL) {
+      // telefono: schermate e invito sul tempo del telefono, tutto il resto sul tempo della scena larga
+      schermate.current.forEach((n, k) => {
+        if (!n) return
+        const [a, b, c, d] = SCHERMATE[k]
+        const ent = dolce(tratto(tv, a, b)), usc = dolce(tratto(tv, c, d))
+        n.style.setProperty('--e', ent.toFixed(4)); n.style.setProperty('--u', usc.toFixed(4))
+        n.style.visibility = ent > 0 && usc < 1 ? 'visible' : 'hidden'
+      })
+      el.style.setProperty('--inv', (tratto(tv, INVITO[0], INVITO[0] + 0.04) * (1 - tratto(tv, INVITO[1] - 0.03, INVITO[1]))).toFixed(3))
+      t = mappa(tv)
+    }
     const s = stato.current
     s.t = t
     s.tScroll = performance.now()
@@ -663,9 +751,33 @@ export default function Braccia() {
               <img src={img('propulsore')} width={1024} height={1024} loading="lazy" decoding="async"
                 alt="La mano dell'armatura aperta, palmo in vista, con il propulsore principale a disco al centro" />
               <canvas ref={tela} className="b-tela" aria-hidden="true" />
+              {TEL && (
+                <button type="button" className="b-tocca" onClick={spara} aria-label="Fai partire un colpo dal palmo">
+                  <i aria-hidden="true" /><span aria-hidden="true">Tocca il palmo</span>
+                </button>
+              )}
             </div>
           </div>
           {!fermo && <canvas ref={campoTela} className="b-campo" aria-hidden="true" />}
+          {TEL && (
+            <div className="b-tel">
+              <div className="b-tc b-tc-a" ref={n => { schermate.current[0] = n }}>
+                <p className="eyebrow">Attacco</p>
+                <p className="b-tg"><span>Nel palmo,</span> <span>il propulsore principale.</span></p>
+              </div>
+              <div className="b-tc b-tc-b" ref={n => { schermate.current[1] = n }}>
+                <p className="b-tg"><span>Non serve a volare.</span> <span className="b-ambra">Serve a colpire.</span></p>
+              </div>
+              {VERBI.map((x, k) => (
+                <div className={'b-tc b-tv' + (x.nucleo ? ' is-nucleo' : '')} key={x.v} ref={n => { schermate.current[k + 2] = n }}>
+                  <p className="b-tn"><b>0{k + 1}</b> / 03 · <span>{x.quando}</span></p>
+                  <p className="b-tg">{x.v}</p>
+                  <p className="b-tx">{x.nota.charAt(0).toUpperCase() + x.nota.slice(1)}.</p>
+                  {x.nucleo && <p className="b-tx b-ta">Chiede più energia di quanta ne dia un modulo.</p>}
+                </div>
+              ))}
+            </div>
+          )}
           <div className="b-testo2">
             <p className="eyebrow">Attacco</p>
             <p className="b-titolo2">Nel palmo. Il propulsore principale.</p>

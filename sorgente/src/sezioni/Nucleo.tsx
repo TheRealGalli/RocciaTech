@@ -80,6 +80,57 @@ const DATI: Dato[] = [
   },
 ]
 
+/* Telefono (deciso al caricamento, come in App): Energia non c'è, quindi il Nucleo racconta da solo la sede.
+   Scena di 300vh (200vh di scorrimento): ogni schermata una idea. Busto e «una sede esagonale» → zoom dentro → titolo →
+   il modulo entra (3,8 kWh) → camminare (7 ore) → volare (il lampo) → «× 200» → le tre frasi, una sotto l'altra.
+   Al tocco, mentre il modulo è in scena: tocchi la sede e il modulo esce (la sede resta vuota), tocchi ancora e rientra. */
+const TEL = matchMedia('(max-width: 820px)').matches
+const VT = 200
+const u = (a: number, b: number): Tratto => [a / VT, b / VT]
+const T_TEL: typeof T = {
+  emerge: u(0, 10), centra: u(6, 32), zoom: u(6, 44),
+  sciogli: u(41, 50), cambio: u(40, 50),
+  tit1: 44 / VT, tit2: 50 / VT, titVia: u(70, 78),
+  stringe: u(72, 86), tela: u(76, 84), entra: u(78, 92), trama: u(76, 92),
+  oggi: u(84, 90), oggiVia: u(128, 134),
+  cammina: u(108, 130),
+  colpi: [9, 9, 9], ritorno: [9, 9.1],
+  nucleo: u(132, 138), ricarica: u(132, 140), lampo: 142 / VT,
+  abbassa: u(156, 164), x200: u(158, 164), x200Via: u(176, 181),
+  frasi: [178 / VT, 183 / VT, 188 / VT], riempie: u(183, 191), acceso: u(188, 197),
+}
+const APRI = u(2, 8), APRI_VIA = u(22, 28)       // la didascalia sul busto
+const DATI_TEL: Dato[] = [
+  {
+    lato: 'sx', y: 0.38, dentro: u(86, 92), fuori: u(106, 111),
+    occhio: 'Oggi · Modulo di energia', circa: false, cifra: '3,8 kWh', cifraDa: 87 / VT,
+    righe: [
+      { testo: 'Nella sede del petto, collegato e pieno.', da: 92 / VT },
+      { testo: 'celle a 380 Wh/kg · 10 kg', da: 97 / VT, nota: true },
+    ],
+  },
+  {
+    lato: 'dx', y: 0.52, dentro: u(110, 115), fuori: u(128, 133),
+    occhio: 'Camminare · 0,5\u00a0kW', circa: true, cifra: '7 ore', cifraDa: 111 / VT,
+    righe: [
+      { testo: 'di cammino per modulo.', da: 115 / VT },
+      { testo: 'Con le due batterie sulla schiena: tre moduli. Circa venti ore.', da: 120 / VT },
+    ],
+  },
+  {
+    lato: 'dx', y: 0.44, dentro: u(134, 139), fuori: u(154, 159),
+    occhio: 'Volo e colpi a distanza', circa: true, cifra: 'due minuti', cifraDa: T_TEL.lampo,
+    righe: [
+      { testo: 'Volare, o colpire a distanza: circa 100\u00a0kW.', da: 135 / VT },
+      { testo: 'e lo stesso modulo è vuoto.', da: 148 / VT },
+    ],
+  },
+]
+const TT = TEL ? T_TEL : T
+const VV = TEL ? VT : V
+const DD = TEL ? DATI_TEL : DATI
+const w = (x: number) => x / VV                     // x vh di scorrimento, in frazione della scena
+
 const FRASI = [
   'Il nucleo che colma quel salto ancora non esiste.',
   'Per questo Fanteria 01 cammina. La sede tiene il modulo e aspetta.',
@@ -577,7 +628,10 @@ function Scena() {
   const x200 = useRef<HTMLDivElement>(null)
   const trama = useRef<HTMLCanvasElement>(null)
   const frasi = useRef<(HTMLParagraphElement | null)[]>([])
-  const dati = useRef<RifDato[]>(DATI.map(() => ({ box: null, cifra: null, circa: null, righe: [], filo: null, txt: '\u0000' })))
+  const apri = useRef<HTMLParagraphElement>(null)
+  // Tocco (telefono): attivo mentre il modulo è in scena; fuori = modulo estratto; usato = l'invito non serve più.
+  const tw = useRef({ attivo: false, fuori: false, usato: false, invita: false })
+  const dati = useRef<RifDato[]>(DD.map(() => ({ box: null, cifra: null, circa: null, righe: [], filo: null, txt: '\u0000' })))
   const mis = useRef<Mis>({ S: 800, Hw: 900, W: 1200, H: 800, cy: 400, Hw2: 500, cy2: 400, col: false })
   const st = useRef({ t: 0, x: false })
   const tela = useRef<Tela>({
@@ -618,7 +672,7 @@ function Scena() {
     const L = lampo.current
     if (L.meta === meta) return
     L.meta = meta
-    if (Math.abs(t - T.lampo) > 0.06) {                 // arrivati da lontano (salto, ricarica della pagina): niente animazione
+    if (Math.abs(t - TT.lampo) > 0.06) {                 // arrivati da lontano (salto, ricarica della pagina): niente animazione
       if (L.id) cancelAnimationFrame(L.id)
       L.id = 0; L.tau = meta; return
     }
@@ -633,13 +687,13 @@ function Scena() {
     s.t = t
 
     // Tempo 1: emersione e zoom dentro la sede, disegnati nella tela (invariato)
-    const e = dolce(tratto(t, T.emerge[0], T.emerge[1]))
-    const c = dolce(tratto(t, T.centra[0], T.centra[1]))
-    const zr = tratto(t, T.zoom[0], T.zoom[1])
+    const e = dolce(tratto(t, TT.emerge[0], TT.emerge[1]))
+    const c = dolce(tratto(t, TT.centra[0], TT.centra[1]))
+    const zr = tratto(t, TT.zoom[0], TT.zoom[1])
     const zE = zr * zr * (2 - zr)                     // parte piano, non rallenta alla fine: il tratto più sgranato passa in fretta
     const kFine = Hw / (SEDE_L * S)
     const k = Math.pow(kFine, zE)                     // zoom esponenziale: velocità percepita costante
-    const cambio = dolce(tratto(t, T.cambio[0], T.cambio[1]))
+    const cambio = dolce(tratto(t, TT.cambio[0], TT.cambio[1]))
     const cv = zoom.current, z = tela.current
     // La foto si carica quando la sezione è vicina (useAvanza chiama solo allora), non all'apertura del sito.
     if (cv && !z.chiesto && sez.current && sez.current.getBoundingClientRect().top < innerHeight * 2) {
@@ -653,10 +707,10 @@ function Scena() {
       }).catch(() => {})                          // niente foto: la scena prosegue con la sede vettoriale
     }
     if (cv) {
-      const via = dolce(tratto(t, T.sciogli[0], T.sciogli[1]))
+      const via = dolce(tratto(t, TT.sciogli[0], TT.sciogli[1]))
       const opa = e * 0.92 * (1 - via)
       cv.style.opacity = opa.toFixed(3)
-      if (opa <= 0.002 || t > T.sciogli[1]) liberaTela(cv, z)
+      if (opa <= 0.002 || t > TT.sciogli[1]) liberaTela(cv, z)
       else {
         if (!z.pronta) preparaTela(cv, z)
         if (z.pronta) {
@@ -675,8 +729,17 @@ function Scena() {
     }
 
     // La sede disegnata: cresce con lo zoom, poi si stringe al suo posto (centro; su telefono in alto) e si accende col modulo.
-    const m = dolce(tratto(t, T.stringe[0], T.stringe[1]))
-    const luce = dolce(tratto(t, T.entra[0], T.entra[1]))
+    const m = dolce(tratto(t, TT.stringe[0], TT.stringe[1]))
+    // Telefono: la didascalia sul busto, e il tocco (si spegne da solo fuori dalla sua fase, col modulo di nuovo dentro)
+    const q = tw.current, pal = palco.current
+    if (TEL && pal) {
+      if (apri.current) apri.current.style.opacity = (dolce(tratto(t, APRI[0], APRI[1])) * (1 - dolce(tratto(t, APRI_VIA[0], APRI_VIA[1])))).toFixed(3)
+      q.attivo = t > TT.entra[1] && t < TT.x200[0] - w(2)
+      if (!q.attivo && q.fuori) { q.fuori = false; pal.classList.remove('fuori') }
+      const invita = q.attivo && !q.usato
+      if (invita !== q.invita) { q.invita = invita; pal.classList.toggle('invita', invita) }
+    }
+    const luce = dolce(tratto(t, TT.entra[0], TT.entra[1])) * (q.fuori ? 0 : 1)
     const sv = sede.current
     if (sv) {
       // la tela della sede è grande quanto la sede intera (Hw) e si riduce soltanto: mai scalata oltre la sua misura
@@ -691,8 +754,8 @@ function Scena() {
           d.pronta = true; d.firma = ''
         }
         // I contatti scintillano (guidati dallo scorrimento) solo mentre la sede è protagonista col titolo.
-        const brilla = t < T.titVia[1] ? Math.floor((t * V) / 2) : -1
-        const pa = tratto(t, T.acceso[0], T.acceso[1])
+        const brilla = t < TT.titVia[1] ? Math.floor((t * VV) / 2) : -1
+        const pa = tratto(t, TT.acceso[0], TT.acceso[1])
         const ss: StatoSede = { luce: Math.round(luce * 40) / 40, brilla, pulsa: Math.round(Math.sin(Math.PI * pa) * 30) / 30, resta: Math.round(pa * 30) / 30 }
         const firma = `${ss.luce}|${ss.brilla}|${ss.pulsa}|${ss.resta}`
         if (firma !== d.firma) { d.firma = firma; disegnaSede(sv, ss) }
@@ -701,8 +764,8 @@ function Scena() {
     if (etichetta.current) etichetta.current.style.opacity = col ? (1 - m).toFixed(3) : '1'
 
     // Titolo in due tempi, dentro la sede grande
-    const tv = dolce(tratto(t, T.titVia[0], T.titVia[1]))
-    const a1 = dolce(tratto(t, T.tit1, T.tit1 + v(10))), a2 = dolce(tratto(t, T.tit2, T.tit2 + v(10)))
+    const tv = dolce(tratto(t, TT.titVia[0], TT.titVia[1]))
+    const a1 = dolce(tratto(t, TT.tit1, TT.tit1 + w(10))), a2 = dolce(tratto(t, TT.tit2, TT.tit2 + w(10)))
     if (tit1.current) {
       tit1.current.style.opacity = (a1 * (1 - tv)).toFixed(3)
       tit1.current.style.transform = `translateY(${((1 - a1) * 0.35 - tv * 0.25).toFixed(3)}em)`
@@ -714,30 +777,30 @@ function Scena() {
     }
 
     // Trama attorno alla sede stretta: dà profondità al fondo mentre scorrono i dati
-    const fr0 = dolce(tratto(t, T.frasi[0] - v(10), T.frasi[0]))
-    if (trama.current) trama.current.style.opacity = (dolce(tratto(t, T.trama[0], T.trama[1])) * ((col ? 0.3 : 0.55) + 0.4 * fr0)).toFixed(3)
+    const fr0 = dolce(tratto(t, TT.frasi[0] - w(10), TT.frasi[0]))
+    if (trama.current) trama.current.style.opacity = (dolce(tratto(t, TT.trama[0], TT.trama[1])) * ((col ? 0.3 : 0.55) + 0.4 * fr0)).toFixed(3)
 
     // Tempo 2: la carica
     const cc = car.current
-    const opC = dolce(tratto(t, T.tela[0], T.tela[1])) * (1 - 0.55 * dolce(tratto(t, T.abbassa[0], T.abbassa[1]))) * (1 - 0.33 * fr0)
+    const opC = dolce(tratto(t, TT.tela[0], TT.tela[1])) * (1 - 0.55 * dolce(tratto(t, TT.abbassa[0], TT.abbassa[1]))) * (1 - 0.33 * fr0)
     if (carica.current) carica.current.style.opacity = opC.toFixed(3)
     cc.vis = opC > 0.003
     const sc2 = cc.s
-    sc2.f = dolce(tratto(t, T.entra[0], T.entra[1])) - 0.08 * tratto(t, T.cammina[0], T.cammina[1]) + 0.08 * dolce(tratto(t, T.ricarica[0], T.ricarica[1]))
-    sc2.fDopo = dolce(tratto(t, T.riempie[0], T.riempie[1]))
-    sc2.seme = Math.floor((t * V) / 1.5)
+    sc2.f = dolce(tratto(t, TT.entra[0], TT.entra[1])) - 0.08 * tratto(t, TT.cammina[0], TT.cammina[1]) + 0.08 * dolce(tratto(t, TT.ricarica[0], TT.ricarica[1]))
+    sc2.fDopo = dolce(tratto(t, TT.riempie[0], TT.riempie[1]))
+    sc2.seme = Math.floor((t * VV) / 1.5)
     let sl = 0
     for (let h = 0; h < 3; h++) {
-      sc2.colpi[h] = tratto(t, T.colpi[h], T.colpi[h] + v(12))
-      sl += dolce(tratto(t, T.colpi[h] + v(2), T.colpi[h] + v(9))) / 3
+      sc2.colpi[h] = tratto(t, TT.colpi[h], TT.colpi[h] + w(12))
+      sl += dolce(tratto(t, TT.colpi[h] + w(2), TT.colpi[h] + w(9))) / 3
     }
     sc2.sl = sl
-    sc2.via = dolce(tratto(t, T.ritorno[0], T.ritorno[1]))
-    avviaLampo(t >= T.lampo ? 1 : 0, t)
+    sc2.via = dolce(tratto(t, TT.ritorno[0], TT.ritorno[1]))
+    avviaLampo(t >= TT.lampo ? 1 : 0, t)
     disegnaOra()
 
     // I dati, uno per volta, ognuno al suo posto
-    DATI.forEach((d, i) => {
+    DD.forEach((d, i) => {
       const r = dati.current[i]
       const ai = dolce(tratto(t, d.dentro[0], d.dentro[1])), bo = dolce(tratto(t, d.fuori[0], d.fuori[1]))
       const op = ai * (1 - bo)
@@ -748,27 +811,27 @@ function Scena() {
         r.box.style.transform = col ? `translateY(${dy.toFixed(1)}px)` : `translateY(calc(-50% + ${dy.toFixed(1)}px))`
       }
       if (op <= 0) { if (r.filo) r.filo.style.transform = 'scaleX(0)'; return }
-      const p = tratto(t, d.cifraDa, d.cifraDa + v(12))
+      const p = tratto(t, d.cifraDa, d.cifraDa + w(12))
       const txt = decifra(d.cifra, p)
       if (txt !== r.txt && r.cifra) { r.txt = txt; r.cifra.textContent = txt }
       if (r.circa) r.circa.style.opacity = dolce(tratto(p, 0, 0.4)).toFixed(3)
       d.righe.forEach((rg, j) => {
         const el = r.righe[j]; if (!el) return
-        const q = dolce(tratto(t, rg.da, rg.da + v(8)))
+        const q = dolce(tratto(t, rg.da, rg.da + w(8)))
         el.style.opacity = q.toFixed(3)
         el.style.transform = `translateY(${((1 - q) * 8).toFixed(1)}px)`
       })
-      if (r.filo) r.filo.style.transform = `scaleX(${(dolce(tratto(t, d.dentro[0] + v(4), d.dentro[1] + v(8))) * (1 - bo)).toFixed(3)})`
+      if (r.filo) r.filo.style.transform = `scaleX(${(dolce(tratto(t, d.dentro[0] + w(4), d.dentro[1] + w(8))) * (1 - bo)).toFixed(3)})`
     })
 
     // I cartellini: OGGI · BATTERIE, poi CON IL NUCLEO (che resta fino a «× 200» compreso)
-    const ogA = dolce(tratto(t, T.oggi[0], T.oggi[1])) * (1 - dolce(tratto(t, T.oggiVia[0], T.oggiVia[1])))
-    const nuA = dolce(tratto(t, T.nucleo[0], T.nucleo[1])) * (1 - dolce(tratto(t, T.x200Via[0], T.x200Via[1])))
+    const ogA = dolce(tratto(t, TT.oggi[0], TT.oggi[1])) * (1 - dolce(tratto(t, TT.oggiVia[0], TT.oggiVia[1])))
+    const nuA = dolce(tratto(t, TT.nucleo[0], TT.nucleo[1])) * (1 - dolce(tratto(t, TT.x200Via[0], TT.x200Via[1])))
     if (oggi.current) { oggi.current.style.opacity = ogA.toFixed(3); oggi.current.style.visibility = ogA > 0 ? 'visible' : 'hidden' }
     if (nucleo.current) { nucleo.current.style.opacity = nuA.toFixed(3); nucleo.current.style.visibility = nuA > 0 ? 'visible' : 'hidden' }
 
     // «× 200» dentro la sede
-    const xi = dolce(tratto(t, T.x200[0], T.x200[1])), xo = dolce(tratto(t, T.x200Via[0], T.x200Via[1]))
+    const xi = dolce(tratto(t, TT.x200[0], TT.x200[1])), xo = dolce(tratto(t, TT.x200Via[0], TT.x200Via[1]))
     if (x200.current) {
       x200.current.style.opacity = (xi * (1 - xo)).toFixed(3)
       x200.current.style.transform = `translate(-50%, -50%) scale(${(0.92 + 0.08 * xi - 0.04 * xo).toFixed(4)})`
@@ -778,11 +841,11 @@ function Scena() {
     if (xOn !== s.x) { s.x = xOn; setXVivo(xOn) }   // cambia stato solo quando cambia la fase
 
     // Tempo 3: una frase per volta (dentro la sede; su telefono sotto)
-    const F = T.frasi
+    const F = TT.frasi
     frasi.current.forEach((el, i) => {
       if (!el) return
       const a = F[i], b = F[i + 1] ?? 2
-      const dentro = dolce(tratto(t, a, a + v(8))), fuori = dolce(tratto(t, b - v(8), b))
+      const dentro = dolce(tratto(t, a, a + w(8))), fuori = TEL ? 0 : dolce(tratto(t, b - w(8), b))   // telefono: restano, una sotto l'altra
       el.style.opacity = (dentro * (1 - fuori)).toFixed(3)
       el.style.transform = `translateY(${((1 - dentro) * 14 - fuori * 14).toFixed(1)}px)`
     })
@@ -809,7 +872,7 @@ function Scena() {
       if (col) {
         Hw2 = Math.min(W * 0.84, (H * 0.4) / R3, Hw)
         cy2 = 51 + 58 + (Hw2 * R3) / 2                       // sopra l'esagono c'è il cartellino
-        giu = cy2 + (Hw2 * R3) / 2 + 22
+        giu = cy2 + (Hw2 * R3) / 2 + (TEL ? 46 : 22)         // telefono: sotto l'esagono c'è la riga del tocco
       }
       mis.current = { S, Hw, W, H, cy, Hw2, cy2, col }
       p.classList.toggle('colonna', col)
@@ -822,7 +885,7 @@ function Scena() {
       p.style.setProperty('--giu', `${giu}px`)
       p.style.setProperty('--cart', `${col ? 51 + 14 : cy2 - (Hw2 * R3) / 2 - 54}px`)
       // I fili: dal bordo interno di ogni dato al bordo dell'esagono, alla sua altezza
-      DATI.forEach((d, i) => {
+      DD.forEach((d, i) => {
         const f = dati.current[i].filo; if (!f) return
         const y = d.y * H, dy = Math.abs(y - cy2), R = Hw2 / 2
         if (col || dy > R * R3) { f.style.width = '0px'; return }
@@ -848,9 +911,21 @@ function Scena() {
 
   useAvanza(sez, 'scena', aggiorna)
 
+  // Tocco sulla sede: il modulo esce (la sede resta vuota, i contatti si spengono), un altro tocco e rientra.
+  const tocca = (e: React.MouseEvent<HTMLDivElement>) => {
+    const q = tw.current, p = palco.current
+    if (!q.attivo || !p) return
+    const r = p.getBoundingClientRect(), { W, cy2, Hw2 } = mis.current
+    const x = e.clientX - r.left, y = e.clientY - r.top
+    if (Math.abs(x - W / 2) > Hw2 * 0.62 || Math.abs(y - cy2) > Hw2 * 0.55) return
+    q.fuori = !q.fuori; q.usato = true
+    p.classList.toggle('fuori', q.fuori)
+    aggiorna(st.current.t)
+  }
+
   return (
     <section ref={sez} className={`s-nucleo${tocco ? ' leggero' : ''}`} id="nucleo" aria-labelledby="nucleo-titolo">
-      <div ref={palco} className="palco">
+      <div ref={palco} className={TEL ? 'palco tel' : 'palco'} onClick={TEL ? tocca : undefined}>
         <canvas ref={trama} className="trama" aria-hidden="true" />
         <canvas ref={zoom} className="zoom" role="img"
           aria-label="Il busto dell’armatura: al centro del petto la sede esagonale vuota, con i contatti di rame sul bordo." />
@@ -861,15 +936,23 @@ function Scena() {
 
         <span ref={etichetta} className="eyebrow etichetta">Il nucleo</span>
 
+        {TEL && <p ref={apri} className="apri">Al centro del petto,<br />una sede esagonale.</p>}
+        {TEL && (
+          <p className="tocca" aria-hidden="true">
+            <span className="tocca-invito">Tocca la sede</span>
+            <span className="tocca-fuori">Modulo fuori · sede vuota</span>
+          </p>
+        )}
+
         <h2 id="nucleo-titolo" className="titolo">
           <span ref={tit1}>Oggi, batterie.</span>
           <span ref={tit2}>Domani, il nucleo.</span>
         </h2>
 
-        {DATI.map((d, i) => (
+        {DD.map((d, i) => (
           <i key={`f${i}`} ref={el => { dati.current[i].filo = el }} className={`filo ${d.lato}`} aria-hidden="true" />
         ))}
-        {DATI.map((d, i) => (
+        {DD.map((d, i) => (
           <div key={i} ref={el => { dati.current[i].box = el }} className={`dato ${d.lato}`} style={{ ['--y' as string]: d.y }}>
             <span className="eyebrow dato-occhio">{d.occhio}</span>
             <p className="dato-num">
