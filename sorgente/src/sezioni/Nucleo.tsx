@@ -3,138 +3,159 @@ import { useAvanza, tratto, dolce, lim, fermo, tocco, img } from '../roccia'
 import ShinyText from '../reactbits/ShinyText'
 import './nucleo.css'
 
-/* Il nucleo: il finale, il momento di onestà.
+/* Il nucleo: il finale, il momento di onestà. Oggi le batterie, domani il nucleo.
    Scena ferma, tutta guidata dallo scorrimento e reversibile.
    1. Buio: il busto emerge e lo zoom entra DENTRO la sede esagonale. Lo zoom non scala la foto nel DOM:
       è disegnato in una tela 2D grande quanto lo schermo, ritagliando solo la parte di foto che serve (memoria costante).
       Quando l'ingrandimento supera la qualità della foto, la foto si scioglie in caratteri ambra/rame
-      e passa all'esagono vettoriale. Dentro l'esagono il titolo in due tempi: «La sede c’è.» poi «Il nucleo no.»
-   2. La batteria: l'esagono si stringe al centro, il modulo entra e lo riempie di caratteri (tela 2D, un indicatore di carica).
-      I dati arrivano uno per volta, ognuno al suo posto attorno all'esagono, legati al bordo da un filo:
-      3,8 kWh (pieno) · camminare (la carica scende lentissima) · volare (la stessa carica brucia e cade in un lampo)
-      · colpi presi (impulsi sul bordo, un filo di carica che subito torna fuori).
-   3. «× 200» dentro la sede, poi le frasi finali; sull'ultima l'esagono prende un contorno ambra che pulsa una volta. */
+      e passa alla sede disegnata, a registro con la foto. Dentro, il titolo: «Oggi, batterie.» poi «Domani, il nucleo.»
+   2. OGGI · BATTERIE: l'esagono si stringe al centro, il modulo entra e lo riempie di caratteri (tela 2D, indicatore di carica).
+      I dati arrivano uno per volta attorno all'esagono, legati al bordo da un filo:
+      3,8 kWh (pieno) · camminare (la carica scende lentissima) · colpi presi (impulsi, un filo di carica che torna fuori).
+   3. CON IL NUCLEO: volare o colpire a distanza (la stessa carica brucia e cade in un lampo) · «× 200».
+   4. Le frasi finali; sull'ultima l'esagono prende un contorno ambra che pulsa una volta.
+   La sede NON è un SVG: è disegnata una volta in una tela della sua misura (densità ≤ 1,5) e solo ridisegnata quando
+   cambia la sua luce. Un SVG grande quanto lo schermo, scalato a ogni fotogramma, a densità 2 veniva rasterizzato
+   a tasselli e restava disegnato a metà. */
 
-// Lunghezza della scena in "vh di scorrimento": la sezione è alta 820vh, si scorrono 720vh.
+// Lunghezza della scena in "vh di scorrimento": la sezione è alta 840vh, si scorrono 740vh.
 // I tempi dello zoom sono gli stessi di prima, misurati in vh: la parte che piace resta identica.
-const V = 720
+const V = 740
 const v = (x: number) => x / V
 type Tratto = [number, number]
 const tr = (a: number, b: number): Tratto => [v(a), v(b)]
 
 const T = {
-  emerge: tr(6, 27), centra: tr(15, 51), zoom: tr(15, 78), cambio: tr(64.5, 81),
-  tit1: v(84), tit2: v(100), titVia: tr(148, 162),
-  stringe: tr(150, 178), tela: tr(166, 184), entra: tr(170, 204), trama: tr(160, 196),
-  cammina: tr(262, 336), ricarica: tr(348, 362), lampo: v(372),
-  colpi: [v(446), v(458), v(470)], ritorno: tr(484, 500),
-  abbassa: tr(506, 520), x200: tr(518, 530), x200Via: tr(574, 586),
-  frasi: [v(588), v(622), v(656), v(690)], riempie: tr(656, 672), acceso: v(694),
+  emerge: tr(6, 27), centra: tr(15, 51), zoom: tr(15, 78),
+  sciogli: tr(74, 86),            // i caratteri dello zoom si spengono
+  cambio: tr(72, 86),             // la sede disegnata si accende sotto di loro, alla stessa misura
+  tit1: v(76), tit2: v(90), titVia: tr(152, 166),
+  stringe: tr(150, 178), tela: tr(158, 174), entra: tr(160, 194), trama: tr(158, 194),
+  oggi: tr(172, 182), oggiVia: tr(438, 448),
+  cammina: tr(262, 336),
+  colpi: [v(366), v(378), v(390)], ritorno: tr(404, 420),
+  nucleo: tr(446, 456), ricarica: tr(446, 460), lampo: v(472),
+  abbassa: tr(524, 538), x200: tr(536, 548), x200Via: tr(592, 604),
+  frasi: [v(606), v(646), v(686)], riempie: tr(646, 662), acceso: tr(690, 708),
 }
 
-/* I dati della batteria. Ognuno ha un lato (attorno all'esagono), un'altezza, un tempo d'ingresso e d'uscita;
+/* I dati. Ognuno ha un lato (attorno all'esagono), un'altezza, un tempo d'ingresso e d'uscita;
    la cifra si decifra da caratteri ASCII; le righe compaiono ciascuna al suo momento (lo spazio è già riservato: niente salti). */
 type Riga = { testo: string; da: number; nota?: boolean }
 type Dato = { lato: 'sx' | 'dx'; y: number; dentro: Tratto; fuori: Tratto; occhio: string; circa: boolean; cifra: string; cifraDa: number; righe: Riga[] }
 const DATI: Dato[] = [
   {
-    lato: 'sx', y: 0.36, dentro: tr(188, 200), fuori: tr(244, 256),
-    occhio: 'Modulo di energia', circa: false, cifra: '3,8 kWh', cifraDa: v(190),
+    lato: 'sx', y: 0.38, dentro: tr(178, 190), fuori: tr(244, 256),
+    occhio: 'Modulo di energia', circa: false, cifra: '3,8 kWh', cifraDa: v(180),
     righe: [
-      { testo: 'Pieno, nella sede del petto.', da: v(198) },
-      { testo: 'celle a 380 Wh/kg · 10 kg', da: v(204), nota: true },
+      { testo: 'Nella sede del petto, collegato e pieno.', da: v(190) },
+      { testo: 'celle a 380 Wh/kg · 10 kg', da: v(198), nota: true },
     ],
   },
   {
-    lato: 'dx', y: 0.5, dentro: tr(256, 268), fuori: tr(336, 348),
-    occhio: 'Camminare · 0,5 kW', circa: true, cifra: '7 ore', cifraDa: v(260),
+    lato: 'dx', y: 0.52, dentro: tr(256, 268), fuori: tr(340, 352),
+    occhio: 'Camminare · 0,5\u00a0kW', circa: true, cifra: '7 ore', cifraDa: v(260),
     righe: [
       { testo: 'di cammino per modulo.', da: v(268) },
-      { testo: 'Con le due batterie sulla schiena: tre moduli. Circa venti ore.', da: v(300) },
+      { testo: 'Con le due batterie sulla schiena: tre moduli. Circa venti ore.', da: v(292) },
+      { testo: 'Bastano per camminare e per tutto il resto: motori, elmo, micropropulsori, diffusori.', da: v(314) },
     ],
   },
   {
-    lato: 'sx', y: 0.6, dentro: tr(348, 360), fuori: tr(420, 432),
-    occhio: 'Volare · circa 100 kW', circa: true, cifra: 'due minuti', cifraDa: T.lampo,
+    lato: 'sx', y: 0.56, dentro: tr(352, 364), fuori: tr(430, 442),
+    occhio: 'Colpi presi', circa: true, cifra: '120 joule', cifraDa: v(354),
     righe: [
-      { testo: 'e lo stesso modulo è vuoto.', da: v(382) },
+      { testo: 'Tanto vale un pugno forte.', da: v(360) },
+      { testo: 'Un colpo preso rende poco: un quarto di secondo di cammino.', da: v(372) },
+      { testo: 'Non ricarica. Torna indietro dai palmi.', da: v(402) },
     ],
   },
   {
-    lato: 'dx', y: 0.42, dentro: tr(432, 444), fuori: tr(506, 518),
-    occhio: 'Colpi presi', circa: true, cifra: '120 joule', cifraDa: v(434),
+    lato: 'dx', y: 0.44, dentro: tr(446, 458), fuori: tr(524, 536),
+    occhio: 'Volo e colpi a distanza', circa: true, cifra: 'due minuti', cifraDa: T.lampo,
     righe: [
-      { testo: 'Tanto vale un pugno forte.', da: v(440) },
-      { testo: 'Un colpo preso rende poco: un quarto di secondo di cammino.', da: v(452) },
-      { testo: 'Non ricarica. Torna indietro dai palmi.', da: v(482) },
+      { testo: 'Volare, o colpire a distanza: circa 100\u00a0kW.', da: v(450) },
+      { testo: 'e lo stesso modulo è vuoto.', da: v(484) },
     ],
   },
 ]
 
 const FRASI = [
-  'Il King non vende favole.',
   'Il nucleo che colma quel salto ancora non esiste.',
   'Per questo Fanteria 01 cammina. La sede tiene il modulo e aspetta.',
   'Il giorno in cui il nucleo esisterà, il posto è già suo.',
 ]
 
-// Posizione della sede nella foto `petto` (1024×1024), in frazioni del lato.
-const SEDE_Y = 0.388          // centro verticale della sede (il centro orizzontale è a metà)
-const SEDE_L = 0.19           // larghezza del vano (vertice-vertice, contatti compresi)
+// Posizione della sede nella foto `petto` (1024×1024), in frazioni del lato, misurata sulla foto:
+// cornice esterna da x 396 a 626 (vertice-vertice), centro verticale a y 399.
+const SEDE_Y = 0.39           // centro verticale della sede (il centro orizzontale è a metà)
+const SEDE_L = 0.225          // larghezza della cornice esterna, vertice-vertice
 const LATO = 1024             // lato della foto in pixel
 
-// Esagono a punte laterali (come nella foto), raggio 1 nel sistema dell'SVG.
+// Esagono a punte laterali (come nella foto), raggio 1 = cornice esterna. Proporzioni prese dalla foto:
+// smusso interno a 0,91, anello dei contatti a 0,75, pozzo a 0,63.
 const R3 = Math.sqrt(3) / 2
-const vertici = (r: number) => Array.from({ length: 6 }, (_, k) => {
-  const a = (Math.PI / 3) * k
-  return `${(Math.cos(a) * r).toFixed(4)},${(Math.sin(a) * r).toFixed(4)}`
-}).join(' ')
+const POZZO = 0.63
 
-// I contatti di rame lungo il bordo interno: 10 sui lati piani (sopra e sotto), 7 su quelli obliqui.
+// I contatti di rame, come nella foto: 7 sopra, 7 sotto, 7 su ciascun lato obliquo basso, 3 vicino agli spigoli alti.
+// Lati: k=0 destra-basso, 1 sotto, 2 sinistra-basso, 3 sinistra-alto, 4 sopra, 5 destra-alto (y verso il basso).
 const CONTATTI = (() => {
-  const out: { x: number; y: number; a: number; i: number }[] = []
-  let i = 0
+  const out: { x: number; y: number; a: number }[] = []
+  const campo: [number, number, number][] = [[7, 0.14, 0.86], [7, 0.15, 0.85], [7, 0.14, 0.86], [3, 0.6, 0.86], [7, 0.15, 0.85], [3, 0.14, 0.4]]
   for (let k = 0; k < 6; k++) {
     const a0 = (Math.PI / 3) * k, a1 = (Math.PI / 3) * (k + 1)
-    const n = k === 1 || k === 4 ? 10 : 7
-    const ang = (60 * k + 30)            // direzione radiale verso il centro del lato
+    const [n, da, a] = campo[k]
+    const ang = (Math.PI / 180) * (60 * k + 30)          // direzione radiale verso il centro del lato
     for (let j = 0; j < n; j++) {
-      const f = 0.17 + (0.66 * j) / (n - 1)
-      const x = (Math.cos(a0) * (1 - f) + Math.cos(a1) * f) * 0.85
-      const y = (Math.sin(a0) * (1 - f) + Math.sin(a1) * f) * 0.85
-      out.push({ x, y, a: ang, i: i++ })
+      const f = da + ((a - da) * j) / (n - 1)
+      out.push({ x: (Math.cos(a0) * (1 - f) + Math.cos(a1) * f) * 0.75, y: (Math.sin(a0) * (1 - f) + Math.sin(a1) * f) * 0.75, a: ang })
     }
   }
   return out
 })()
 
+/* ---------- La sede, disegnata in una tela della sua misura ---------- */
 
-function Sede() {
-  return (
-    <svg className="sede-svg" viewBox="-1.08 -1.08 2.16 2.16" aria-hidden="true" focusable="false">
-      <defs>
-        <filter id="nucleo-alone" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="0.035" />
-        </filter>
-        <radialGradient id="nucleo-pozzo" cx="0" cy="0" r="0.8" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#050505" />
-          <stop offset="1" stopColor="#0d0d0f" />
-        </radialGradient>
-      </defs>
-      <polygon points={vertici(1)} className="sede-cornice" />
-      <polygon points={vertici(0.93)} className="sede-bordo" />
-      <polygon points={vertici(0.79)} fill="url(#nucleo-pozzo)" className="sede-pozzo" />
-      <g className="sede-contatti">
-        {CONTATTI.map(c => (
-          <rect key={c.i} x={-0.04} y={-0.011} width={0.08} height={0.022} rx={0.004}
-            transform={`translate(${c.x.toFixed(4)} ${c.y.toFixed(4)}) rotate(${c.a})`}
-            style={{ animationDelay: `${((c.i * 7) % 23) * 0.17}s` }} />
-        ))}
-      </g>
-      <polygon points={vertici(1)} className="sede-alone" filter="url(#nucleo-alone)" />
-      <polygon points={vertici(1)} className="sede-orlo" />
-    </svg>
-  )
+const esagono = (g: CanvasRenderingContext2D, r: number) => {
+  g.beginPath()
+  for (let k = 0; k < 6; k++) { const a = (Math.PI / 3) * k; g[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r) }
+  g.closePath()
+}
+const mescola = (a: number[], b: number[], p: number) => `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * p)).join(',')})`
+
+type StatoSede = { luce: number; brilla: number; pulsa: number; resta: number }
+/* luce: il modulo è dentro (orlo e contatti accesi); brilla: seme dello scintillio dei contatti (-1 fermo);
+   pulsa: 0..1 l'impulso finale dell'orlo; resta: 0..1 l'orlo che rimane acceso dopo l'impulso. */
+function disegnaSede(cv: HTMLCanvasElement, s: StatoSede) {
+  const g = cv.getContext('2d'); if (!g) return
+  const P = cv.width, u = P / 2.16
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.clearRect(0, 0, P, P)
+  g.setTransform(u, 0, 0, u, P / 2, P / 2)
+  g.lineJoin = 'round'
+  esagono(g, 1); g.fillStyle = '#131417'; g.fill(); g.lineWidth = 0.006; g.strokeStyle = '#2c2e33'; g.stroke()
+  esagono(g, 0.91); g.fillStyle = '#0c0d0f'; g.fill(); g.lineWidth = 0.005; g.strokeStyle = '#26282d'; g.stroke()
+  esagono(g, 0.84); g.lineWidth = 0.004; g.strokeStyle = '#1b1c20'; g.stroke()
+  const gr = g.createRadialGradient(0, 0, 0, 0, 0, POZZO)
+  gr.addColorStop(0, '#050505'); gr.addColorStop(1, '#0e0e10')
+  esagono(g, POZZO); g.fillStyle = gr; g.fill(); g.lineWidth = 0.012; g.strokeStyle = '#000'; g.stroke()
+  const col = mescola([185, 118, 62], [240, 160, 80], s.luce)
+  g.fillStyle = col
+  CONTATTI.forEach((c, i) => {
+    g.globalAlpha = s.brilla >= 0
+      ? 0.38 + 0.57 * (0.5 + 0.5 * Math.sin(s.brilla * 0.9 + i * 2.3))
+      : 0.55 + 0.45 * s.luce
+    g.save(); g.translate(c.x, c.y); g.rotate(c.a); g.fillRect(-0.036, -0.013, 0.072, 0.026); g.restore()
+  })
+  // orlo ambra: si accende col modulo; alla fine un impulso (alone largo e tenue) e resta acceso
+  const aOrlo = Math.min(1, s.luce * 0.6 + s.resta * 0.3 + s.pulsa * 0.4)
+  if (s.pulsa > 0.01) {
+    esagono(g, 1); g.globalAlpha = s.pulsa * 0.35; g.lineWidth = 0.06; g.strokeStyle = '#F28C28'; g.stroke()
+  }
+  if (aOrlo > 0.01) {
+    esagono(g, 1); g.globalAlpha = aOrlo; g.lineWidth = 0.012 + 0.014 * s.pulsa; g.strokeStyle = '#F28C28'; g.stroke()
+  }
+  g.globalAlpha = 1
 }
 
 /* ---------- Zoom in tela 2D con resa ASCII ---------- */
@@ -330,12 +351,12 @@ function disegnaTrama(cv: HTMLCanvasElement, Hw: number, cy: number) {
 const TONI = ['#2e1d12', '#6e3d17', '#b3681f', '#F28C28', '#ffc27a', '#fff3e0']
 const PIENO = '#%@*+=&'
 // Dove colpiscono gli impulsi (unità dell'esagono: vertici a raggio 1, y verso il basso)
-const IMPATTI: [number, number][] = [[-0.66, 0.12], [0.25, -0.62], [0.5, 0.36]]
+const IMPATTI: [number, number][] = [[-0.52, 0.1], [0.2, -0.5], [0.4, 0.28]]
 
 type Carica = {
   dpr: number; fs: number; cw: number; ch: number; cols: number; rows: number; ox: number; oy: number
   idx: Int32Array; X: Float32Array; Y: Float32Array; n: Float32Array; tb: Float32Array; riga: Int16Array; col: Int16Array
-  dentro: Uint8Array; Ymin: number; Ymax: number; chU: number; rigaMax: number; xFondo: number
+  dentro: Uint8Array; ud: number; Ymin: number; Ymax: number; chU: number; rigaMax: number; xFondo: number
   gc: string[]; gt: Int8Array; linee: string[][]
 }
 type StatoCarica = { f: number; fDopo: number; seme: number; colpi: number[]; sl: number; via: number }
@@ -360,7 +381,7 @@ function preparaCarica(cv: HTMLCanvasElement, Hw2: number): Carica | null {
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const x = (ox + (c + 0.5) * cw) / ud - 1, y = (oy + (r + 0.5) * ch) / ud - R3
     const hn = Math.max(Math.abs(y) / R3, Math.abs(x) + Math.abs(y) / Math.sqrt(3))
-    if (hn <= 0.74) { dentro[r * cols + c] = 1; lista.push(r * cols + c) }
+    if (hn <= POZZO - 0.03) { dentro[r * cols + c] = 1; lista.push(r * cols + c) }
   }
   const M = lista.length
   const idx = Int32Array.from(lista)
@@ -381,7 +402,7 @@ function preparaCarica(cv: HTMLCanvasElement, Hw2: number): Carica | null {
     if (riga[j] === rigaMax) xFondo = Math.max(xFondo, Math.abs(X[j]))
   }
   return {
-    dpr, fs, cw, ch, cols, rows, ox, oy, idx, X, Y, n, tb, riga, col, dentro, Ymin, Ymax, chU: ch / ud, rigaMax, xFondo,
+    dpr, fs, cw, ch, cols, rows, ox, oy, ud, idx, X, Y, n, tb, riga, col, dentro, Ymin, Ymax, chU: ch / ud, rigaMax, xFondo,
     gc: new Array<string>(N).fill(' '), gt: new Int8Array(N),
     linee: TONI.map(() => new Array<string>(cols).fill(' ')),
   }
@@ -447,21 +468,24 @@ function disegnaCarica(cv: HTMLCanvasElement, k: Carica, s: StatoCarica, tau: nu
     }
   }
 
-  // 4. Il filo di carica sul fondo: cresce coi colpi, poi esce di lato (torna ai palmi)
+  // 4. Il filo di carica: un colpo aggiunge una riga sottile sopra la superficie, poi esce di lato (torna ai palmi)
   if (s.sl > 0) {
-    const passo = Math.round(s.via * cols * 0.5)
-    for (let j = 0; j < M; j++) {
-      if (riga[j] !== k.rigaMax) continue
-      const x = X[j]
-      if (Math.abs(x) > s.sl * k.xFondo + 1e-4) continue
-      if (s.via > 0) {
-        if (n[j] < s.via * 0.85) continue
-        const c2 = col[j] + (x < 0 ? -passo : passo)
-        if (c2 < 0 || c2 >= cols) continue
-        const t2 = riga[j] * cols + c2
-        if (!dentro[t2]) continue
-        gc[t2] = x < 0 ? '<' : '>'; gt[t2] = s.via < 0.4 ? 4 : s.via < 0.75 ? 3 : 2
-      } else { gc[idx[j]] = '='; gt[idx[j]] = 4 }
+    const rS = Math.min(Math.ceil(((linea + R3) * k.ud - k.oy) / k.ch - 0.5) - 1, k.rigaMax)
+    const base = rS * cols
+    let c0 = -1, c1 = -1
+    if (rS >= 0) for (let c = 0; c < cols; c++) if (dentro[base + c]) { if (c0 < 0) c0 = c; c1 = c }
+    if (c0 >= 0) {
+      const mid = (c0 + c1) / 2, half = (c1 - c0) / 2, passo = Math.round(s.via * cols * 0.5)
+      for (let c = c0; c <= c1; c++) {
+        const dx = c - mid
+        if (Math.abs(dx) > s.sl * half + 0.01) continue
+        if (s.via > 0) {
+          if (((c * 7919) % 97) / 97 < s.via * 0.85) continue
+          const c2 = c + (dx < 0 ? -passo : passo)
+          if (c2 < c0 || c2 > c1) continue
+          gc[base + c2] = dx < 0 ? '<' : '>'; gt[base + c2] = s.via < 0.4 ? 5 : s.via < 0.75 ? 4 : 3
+        } else { gc[base + c] = '='; gt[base + c] = 5 }
+      }
     }
   }
 
@@ -513,10 +537,12 @@ function Fermo() {
       </div>
       <div className="fermo-testo">
         <span className="eyebrow">Il nucleo</span>
-        <h2 className="h2">La sede c’è.<br />Il nucleo no.</h2>
+        <h2 className="h2">Oggi, batterie.<br />Domani, il nucleo.</h2>
         <dl className="fermo-scheda">
           {DATI.map((d, i) => (
             <div key={i}>
+              {i === 0 && <span className="fermo-cart">Oggi · batterie</span>}
+              {i === 3 && <span className="fermo-cart nucleo">Con il nucleo</span>}
               <dt>{d.occhio}</dt>
               <dd className="fermo-val">{d.circa ? 'circa ' : ''}{d.cifra}</dd>
               {d.righe.map((r, j) => <dd key={j} className={r.nota ? 'fermo-nota' : 'fermo-desc'}>{r.testo}</dd>)}
@@ -525,10 +551,10 @@ function Fermo() {
           <div>
             <dt>Il salto che manca</dt>
             <dd className="fermo-val fermo-x">× 200</dd>
-            <dd className="fermo-nota">da 0,5 kW a circa 100 kW</dd>
+            <dd className="fermo-nota">da 0,5&nbsp;kW a circa 100&nbsp;kW</dd>
           </div>
         </dl>
-        {FRASI.map((f, i) => <p key={i} className={i === 3 ? 'lead ultima' : 'lead'}>{f}</p>)}
+        {FRASI.map((f, i) => <p key={i} className={i === FRASI.length - 1 ? 'lead ultima' : 'lead'}>{f}</p>)}
       </div>
     </section>
   )
@@ -541,7 +567,9 @@ function Scena() {
   const sez = useRef<HTMLElement>(null)
   const palco = useRef<HTMLDivElement>(null)
   const zoom = useRef<HTMLCanvasElement>(null)
-  const sede = useRef<HTMLDivElement>(null)
+  const sede = useRef<HTMLCanvasElement>(null)
+  const oggi = useRef<HTMLSpanElement>(null)
+  const nucleo = useRef<HTMLSpanElement>(null)
   const carica = useRef<HTMLCanvasElement>(null)
   const etichetta = useRef<HTMLSpanElement>(null)
   const tit1 = useRef<HTMLSpanElement>(null)
@@ -551,7 +579,7 @@ function Scena() {
   const frasi = useRef<(HTMLParagraphElement | null)[]>([])
   const dati = useRef<RifDato[]>(DATI.map(() => ({ box: null, cifra: null, circa: null, righe: [], filo: null, txt: '\u0000' })))
   const mis = useRef<Mis>({ S: 800, Hw: 900, W: 1200, H: 800, cy: 400, Hw2: 500, cy2: 400, col: false })
-  const st = useRef({ t: 0, acceso: false, luccica: false, carico: false, x: false })
+  const st = useRef({ t: 0, x: false })
   const tela = useRef<Tela>({
     dati: null, chiesto: false, pronta: false, W: 0, H: 0, dpr: 1, cw: 0, ch: 0, cols: 0, rows: 0,
     atlante: null, caso: new Float32Array(0),
@@ -561,6 +589,8 @@ function Scena() {
     k: null, s: { f: 0, fDopo: 0, seme: 0, colpi: [0, 0, 0], sl: 0, via: 0 }, vis: false, firma: '',
   })
   const lampo = useRef({ tau: 0, meta: 0, id: 0, prima: 0 })
+  // La sede: tela preparata quando serve, ridisegnata solo quando cambia la sua firma.
+  const sd = useRef({ pronta: false, firma: '' })
   // Lo scintillio di «× 200» (ShinyText ha un suo ciclo): acceso solo mentre il numero è in scena.
   const [xVivo, setXVivo] = useState(false)
 
@@ -623,10 +653,10 @@ function Scena() {
       }).catch(() => {})                          // niente foto: la scena prosegue con la sede vettoriale
     }
     if (cv) {
-      const via = dolce(tratto(t, T.cambio[0] + v(4.5), T.cambio[1]))
+      const via = dolce(tratto(t, T.sciogli[0], T.sciogli[1]))
       const opa = e * 0.92 * (1 - via)
       cv.style.opacity = opa.toFixed(3)
-      if (opa <= 0.002 || t > T.cambio[1]) liberaTela(cv, z)
+      if (opa <= 0.002 || t > T.sciogli[1]) liberaTela(cv, z)
       else {
         if (!z.pronta) preparaTela(cv, z)
         if (z.pronta) {
@@ -647,22 +677,32 @@ function Scena() {
     // La sede disegnata: cresce con lo zoom, poi si stringe al suo posto (centro; su telefono in alto) e si accende col modulo.
     const m = dolce(tratto(t, T.stringe[0], T.stringe[1]))
     const luce = dolce(tratto(t, T.entra[0], T.entra[1]))
-    if (sede.current) {
+    const sv = sede.current
+    if (sv) {
+      // la tela della sede è grande quanto la sede intera (Hw) e si riduce soltanto: mai scalata oltre la sua misura
       const sc = (k / kFine) * (1 + (Hw2 / Hw - 1) * m)
-      sede.current.style.opacity = cambio.toFixed(3)
-      sede.current.style.transform = `translate(-50%, -50%) translate(0, ${((cy2 - cy) * m).toFixed(1)}px) scale(${sc.toFixed(4)})`
-      sede.current.style.setProperty('--luce', luce.toFixed(3))
+      sv.style.opacity = cambio.toFixed(3)
+      sv.style.transform = `translate(-50%, -50%) translate(0, ${((cy2 - cy) * m).toFixed(1)}px) scale(${sc.toFixed(4)})`
+      if (cambio > 0) {
+        const d = sd.current
+        if (!d.pronta) {
+          const lato = Math.min(2048, Math.round(Hw * 1.08 * Math.min(devicePixelRatio || 1, 1.5)))
+          sv.width = lato; sv.height = lato
+          d.pronta = true; d.firma = ''
+        }
+        // I contatti scintillano (guidati dallo scorrimento) solo mentre la sede è protagonista col titolo.
+        const brilla = t < T.titVia[1] ? Math.floor((t * V) / 2) : -1
+        const pa = tratto(t, T.acceso[0], T.acceso[1])
+        const ss: StatoSede = { luce: Math.round(luce * 40) / 40, brilla, pulsa: Math.round(Math.sin(Math.PI * pa) * 30) / 30, resta: Math.round(pa * 30) / 30 }
+        const firma = `${ss.luce}|${ss.brilla}|${ss.pulsa}|${ss.resta}`
+        if (firma !== d.firma) { d.firma = firma; disegnaSede(sv, ss) }
+      }
     }
-    // I contatti luccicano solo mentre la sede è protagonista col titolo; col modulo dentro restano accesi, fermi.
-    const luccica = t >= T.cambio[0] && t < T.titVia[1]
-    if (luccica !== s.luccica && palco.current) { s.luccica = luccica; palco.current.classList.toggle('luccica', luccica) }
-    const carico = luce > 0.5
-    if (carico !== s.carico && palco.current) { s.carico = carico; palco.current.classList.toggle('carico', carico) }
     if (etichetta.current) etichetta.current.style.opacity = col ? (1 - m).toFixed(3) : '1'
 
     // Titolo in due tempi, dentro la sede grande
     const tv = dolce(tratto(t, T.titVia[0], T.titVia[1]))
-    const a1 = dolce(tratto(t, T.tit1, T.tit1 + v(12))), a2 = dolce(tratto(t, T.tit2, T.tit2 + v(12)))
+    const a1 = dolce(tratto(t, T.tit1, T.tit1 + v(10))), a2 = dolce(tratto(t, T.tit2, T.tit2 + v(10)))
     if (tit1.current) {
       tit1.current.style.opacity = (a1 * (1 - tv)).toFixed(3)
       tit1.current.style.transform = `translateY(${((1 - a1) * 0.35 - tv * 0.25).toFixed(3)}em)`
@@ -721,6 +761,12 @@ function Scena() {
       if (r.filo) r.filo.style.transform = `scaleX(${(dolce(tratto(t, d.dentro[0] + v(4), d.dentro[1] + v(8))) * (1 - bo)).toFixed(3)})`
     })
 
+    // I cartellini: OGGI · BATTERIE, poi CON IL NUCLEO (che resta fino a «× 200» compreso)
+    const ogA = dolce(tratto(t, T.oggi[0], T.oggi[1])) * (1 - dolce(tratto(t, T.oggiVia[0], T.oggiVia[1])))
+    const nuA = dolce(tratto(t, T.nucleo[0], T.nucleo[1])) * (1 - dolce(tratto(t, T.x200Via[0], T.x200Via[1])))
+    if (oggi.current) { oggi.current.style.opacity = ogA.toFixed(3); oggi.current.style.visibility = ogA > 0 ? 'visible' : 'hidden' }
+    if (nucleo.current) { nucleo.current.style.opacity = nuA.toFixed(3); nucleo.current.style.visibility = nuA > 0 ? 'visible' : 'hidden' }
+
     // «× 200» dentro la sede
     const xi = dolce(tratto(t, T.x200[0], T.x200[1])), xo = dolce(tratto(t, T.x200Via[0], T.x200Via[1]))
     if (x200.current) {
@@ -741,9 +787,6 @@ function Scena() {
       el.style.transform = `translateY(${((1 - dentro) * 14 - fuori * 14).toFixed(1)}px)`
     })
 
-    // Contorno ambra: pulsa una volta sola (animazione CSS che parte quando la classe compare)
-    const acceso = t >= T.acceso
-    if (acceso !== s.acceso && palco.current) { s.acceso = acceso; palco.current.classList.toggle('acceso', acceso) }
   }
 
   // Misure. Zoom: lato della foto (S), esagono grande (Hw) e suo centro (cy), come prima.
@@ -758,15 +801,15 @@ function Scena() {
       const Hw = tel ? Math.min(W * 0.98, (H * 0.5) / R3) : Math.min(W * 0.92, (H * 0.9) / R3)
       const cy = tel ? H * 0.4 : H / 2
       const pad = lim(W * 0.05, 20, 72), gap = Math.max(32, W * 0.03)
-      let Hw2 = Math.min((0.6 * (H - 51)) / R3, 0.42 * W, Hw)
+      let Hw2 = Math.min((0.66 * (H - 51)) / R3, 0.44 * W, Hw)
       let cy2 = 51 + (H - 51) / 2
       const ala = (W - Hw2) / 2 - pad - gap
       const col = tel || ala < 250
       let giu = 0
       if (col) {
         Hw2 = Math.min(W * 0.84, (H * 0.4) / R3, Hw)
-        cy2 = 51 + 12 + (Hw2 * R3) / 2
-        giu = cy2 + (Hw2 * R3) / 2 + 26
+        cy2 = 51 + 58 + (Hw2 * R3) / 2                       // sopra l'esagono c'è il cartellino
+        giu = cy2 + (Hw2 * R3) / 2 + 22
       }
       mis.current = { S, Hw, W, H, cy, Hw2, cy2, col }
       p.classList.toggle('colonna', col)
@@ -777,6 +820,7 @@ function Scena() {
       p.style.setProperty('--cy2', `${cy2}px`)
       p.style.setProperty('--ala', `${Math.max(ala, 0)}px`)
       p.style.setProperty('--giu', `${giu}px`)
+      p.style.setProperty('--cart', `${col ? 51 + 14 : cy2 - (Hw2 * R3) / 2 - 54}px`)
       // I fili: dal bordo interno di ogni dato al bordo dell'esagono, alla sua altezza
       DATI.forEach((d, i) => {
         const f = dati.current[i].filo; if (!f) return
@@ -790,7 +834,7 @@ function Scena() {
         f.style.width = `${Math.max(0, Math.abs(es - bordo))}px`
       })
       if (trama.current) disegnaTrama(trama.current, Hw2, cy2)
-      car.current.k = null                                   // si rifà al prossimo disegno visibile
+      sd.current.pronta = false; car.current.k = null                                   // si rifà al prossimo disegno visibile
       const z = tela.current
       z.W = W; z.H = H; z.pronta = false; z.atlante = null    // atlante e griglia si rifanno al prossimo disegno
       aggiorna(st.current.t)
@@ -811,15 +855,15 @@ function Scena() {
         <canvas ref={zoom} className="zoom" role="img"
           aria-label="Il busto dell’armatura: al centro del petto la sede esagonale vuota, con i contatti di rame sul bordo." />
         <div className="velo" aria-hidden="true" />
-        <div ref={sede} className="sede"><Sede /></div>
+        <canvas ref={sede} className="sede" aria-hidden="true" />
         <canvas ref={carica} className="carica" role="img"
           aria-label="La sede esagonale come indicatore di carica: si riempie col modulo, scende piano camminando, si svuota in un lampo volando." />
 
         <span ref={etichetta} className="eyebrow etichetta">Il nucleo</span>
 
         <h2 id="nucleo-titolo" className="titolo">
-          <span ref={tit1}>La sede c’è.</span>
-          <span ref={tit2}>Il nucleo no.</span>
+          <span ref={tit1}>Oggi, batterie.</span>
+          <span ref={tit2}>Domani, il nucleo.</span>
         </h2>
 
         {DATI.map((d, i) => (
@@ -839,6 +883,11 @@ function Scena() {
           </div>
         ))}
 
+        <p className="cartellini">
+          <span ref={oggi} className="cart">Oggi · batterie</span>
+          <span ref={nucleo} className="cart nucleo">Con il nucleo</span>
+        </p>
+
         <div ref={x200} className="x200">
           <span className="x200-nome">Il salto che manca</span>
           <span className="x200-cifra" aria-hidden="true">
@@ -846,12 +895,12 @@ function Scena() {
               glow={tocco ? 0 : 0.3} disabled={!xVivo} />
           </span>
           <span className="nascosto">200 volte tanto</span>
-          <span className="x200-nota">da 0,5 kW a circa 100 kW</span>
+          <span className="x200-nota">da 0,5&nbsp;kW a circa 100&nbsp;kW</span>
         </div>
 
         <div className="frasi">
           {FRASI.map((f, i) => (
-            <p key={i} ref={el => { frasi.current[i] = el }} className={i === 3 ? 'frase ultima' : 'frase'}>{f}</p>
+            <p key={i} ref={el => { frasi.current[i] = el }} className={i === FRASI.length - 1 ? 'frase ultima' : 'frase'}>{f}</p>
           ))}
         </div>
       </div>

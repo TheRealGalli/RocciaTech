@@ -217,6 +217,89 @@ function Batti({ tag = 'span', testo, a, b, className }: { tag?: 'span' | 'b' | 
   )
 }
 
+/* ── l'occhio: come si apre e si chiude la visiera ─────────────────────────────────────────
+   Un'unica forma a mandorla, centrata sullo schermo: due archi (parabole) che partono dagli STESSI due angoli
+   (cx ± X, cy), quindi si incontrano esattamente lì, senza incroci né code. Prima il raggio: una linea di luce che
+   si allunga dal centro ai bordi (L 0→1); poi la mandorla si apre in verticale (A 0→1). La chiusura è lo stesso
+   codice al contrario. Il buio intorno è fatto di NB strati neri con un foro a mandorla via via più stretto
+   (il più esterno opaco, gli altri traslucidi): il bordo è una sfumatura dell'8% dell'altezza, niente filtri.
+   Il filo rosso del bordo ha un alone (un secondo tratto largo e tenue) e si spegne verso gli angoli (gradiente). */
+const NB_OCC = 14
+const occhio = (t: number): [number, number] => {
+  if (t < 0.13) return t < 0.072 ? [1 - dolce(tratto(t, 0.03, 0.072)), 1] : [0, 1 - tratto(t, 0.074, 0.088)]
+  if (t < 0.55) return t < 0.207 ? [0, tratto(t, 0.198, 0.207)] : [dolce(tratto(t, 0.207, 0.238)), 1]
+  if (t < 0.9005) return t < 0.893 ? [1 - dolce(tratto(t, 0.868, 0.893)), 1] : [0, 1 - tratto(t, 0.893, 0.9)]
+  return t < 0.91 ? [0, tratto(t, 0.901, 0.91)] : [dolce(tratto(t, 0.91, 0.965)), 1]
+}
+type Occhio = { svg: SVGSVGElement; buio: SVGPathElement[]; luce: SVGPathElement | null; orli: SVGPathElement[]; grad: SVGLinearGradientElement | null; chiave: string }
+const mandorla = (cx: number, cy: number, X: number, Y: number) =>
+  `M${(cx - X).toFixed(1)} ${cy.toFixed(1)}Q${cx.toFixed(1)} ${(cy - 2 * Y).toFixed(1)} ${(cx + X).toFixed(1)} ${cy.toFixed(1)}Q${cx.toFixed(1)} ${(cy + 2 * Y).toFixed(1)} ${(cx - X).toFixed(1)} ${cy.toFixed(1)}Z`
+function disegnaOcchio(o: Occhio, W: number, H: number, A: number, L: number) {
+  const chiave = `${W}|${H}|${A.toFixed(4)}|${L.toFixed(3)}`
+  if (chiave === o.chiave) return
+  o.chiave = chiave
+  // aperto del tutto: nessun buio da disegnare
+  if (A >= 0.9995) { o.svg.style.visibility = 'hidden'; return }
+  o.svg.style.visibility = 'visible'
+  const cx = W / 2, cy = H / 2, s = H * 0.09, d = s / (NB_OCC - 1)
+  // angoli sui bordi dello schermo a fessura chiusa, poi oltre i bordi; a A = 1 anche il foro più stretto
+  // contiene tutto lo schermo (la parabola vale Y·(1 − (x/X)²): con X = W, ai bordi è 0,75·Y)
+  const X = (W / 2) * (1 + A)
+  const Yp = (H / 2 + s + 2) / 0.75 + s
+  const Y = Yp * Math.pow(A, 1.25)
+  const rett = `M0 0H${W}V${H}H0Z`
+  o.buio.forEach((p, k) => p.setAttribute('d', rett + mandorla(cx, cy, X, Math.max(0, Y - k * d))))
+  const forma = mandorla(cx, cy, X, Y)
+  if (o.luce) { o.luce.setAttribute('d', forma); o.luce.style.opacity = (L * (1 - dolce(tratto(A, 0.15, 0.6))) * 0.9).toFixed(3) }
+  const op = (L * (1 - dolce(tratto(A, 0.6, 0.95)))).toFixed(3)
+  o.orli.forEach(p => { p.setAttribute('d', forma); p.style.opacity = op })
+  if (o.grad) { o.grad.setAttribute('x1', (cx - X).toFixed(1)); o.grad.setAttribute('x2', (cx + X).toFixed(1)); o.grad.setAttribute('y1', cy.toFixed(1)); o.grad.setAttribute('y2', cy.toFixed(1)) }
+}
+
+/* La riga di caratteri nella fessura: il «segnale» che arriva. Una tela bassa (solo la fascia), densità ≤ 1,5.
+   Lunga quanto il raggio, scorre con lo scorrimento; i caratteri si decifrano mentre la mandorla si apre. */
+const SEGNALE = 'FANTERIA 01 · SEGNALE · TELECAMERE 3/3 · ELMO · QUADRO · ROCCIA INDUSTRIES · '
+const RUMORE = '01:+*#/\\|-=<>'
+const hashI = (a: number, b: number) => {
+  let h = (a * 374761393 + b * 668265263) | 0
+  h = Math.imul(h ^ (h >>> 13), 1274126177)
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+}
+function creaSegnale(tela: HTMLCanvasElement) {
+  const cx = tela.getContext('2d')
+  let W = 1, H = 1, dpr = 1, cw = 7.8, sporco = false
+  const ridimensiona = () => {
+    dpr = Math.min(devicePixelRatio || 1, 1.5)
+    W = Math.max(1, tela.clientWidth); H = Math.max(1, tela.clientHeight)
+    tela.width = Math.round(W * dpr); tela.height = Math.round(H * dpr)
+    if (cx) { cx.font = '600 12px "JetBrains Mono", ui-monospace, monospace'; const m = cx.measureText('MMMMMMMMMM').width / 10; if (m > 0) cw = m + 1.6 }
+  }
+  const disegna = (t: number, L: number, A: number, op: number) => {
+    if (!cx) return
+    if (op < 0.01) { if (sporco) { cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, tela.width, tela.height); sporco = false } return }
+    sporco = true
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, tela.width, tela.height)
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    cx.font = '600 12px "JetBrains Mono", ui-monospace, monospace'; cx.textBaseline = 'middle'; cx.textAlign = 'center'
+    const sh = t * 26000, i0 = Math.floor(sh / cw), fr = sh - i0 * cw
+    const met = (L * W) / 2, dec = lim(A * 3.2), giro = Math.floor(t * 4000), y = H / 2
+    const n = Math.ceil(W / cw) + 2
+    for (let c = 0; c < n; c++) {
+      const x = c * cw - fr, dist = Math.abs(x - W / 2)
+      if (dist > met) continue
+      const bordo = 1 - Math.pow(dist / Math.max(met, 1), 4), idx = i0 + c
+      const chiaro = hashI(idx, 7) < dec
+      const ch = chiaro ? SEGNALE[((idx % SEGNALE.length) + SEGNALE.length) % SEGNALE.length] : RUMORE[(hashI(idx, giro) * RUMORE.length) | 0]
+      if (ch === ' ') continue
+      cx.globalAlpha = op * bordo * (chiaro ? 1 : 0.5)
+      cx.fillStyle = chiaro ? '#fff1e6' : '#ff8a4a'
+      cx.fillText(ch, x, y)
+    }
+    cx.globalAlpha = 1
+  }
+  return { ridimensiona, disegna }
+}
+
 /* ── l'incrinatura della visiera: tela 2D a densità ≤ 1.5, tutto preallocato, si disegna solo mentre vive ──────
    Raggi spezzati che partono dal punto d'impatto, aperti a ventaglio verso il lato da cui ti sei tolto (il colpo prende
    il bordo), due raggi corti verso di te. Lungo i raggi: una linea sottile e caratteri orientati (- \ | /), più fitti
@@ -386,6 +469,7 @@ export default function HudC() {
   const linea = useRef<SVGSVGElement>(null), lMira = useRef<SVGLineElement>(null), lTraccia = useRef<SVGLineElement>(null), lBersaglio = useRef<SVGGElement>(null)
   const telaSpinta = useRef<HTMLCanvasElement>(null), telaCrepa = useRef<HTMLCanvasElement>(null)
   const daLato = useRef<HTMLParagraphElement>(null)
+  const occhioSvg = useRef<SVGSVGElement>(null), telaSegnale = useRef<HTMLCanvasElement>(null)
   const rMira = useRef<HTMLLIElement>(null), rMiraT = useRef<HTMLElement>(null), rMiraV = useRef<HTMLElement>(null)
   const rSpinta = useRef<HTMLLIElement>(null), rSpintaT = useRef<HTMLElement>(null)
   const [viste, setViste] = useState<Record<string, string>>({})
@@ -395,6 +479,7 @@ export default function HudC() {
     schede: SCHEDE.map(() => -1), min: -1, esiti: SCHEDE.map(() => false), righe: REGISTRO.map(() => 0),
     ok: {} as Record<string, boolean>,
     geo: null as null | { l: number; t: number; w: number; h: number },
+    occ: null as Occhio | null, segn: null as ReturnType<typeof creaSegnale> | null, vw: 0, vh: 0,
     vars: new Map<string, string>(), scritti: [] as { el: HTMLElement; testo: string; a: number; b: number; n: number }[],
   })
 
@@ -434,11 +519,21 @@ export default function HudC() {
     // nella minaccia lo stato lo scrive la sequenza dello sparo
     if (fase !== 'minaccia') { const st = STATI[fase]; if (st !== M.stato) { M.stato = st; if (stato.current) stato.current.textContent = st } }
 
-    // 1 · visiera: le palpebre si chiudono, la riga rossa della giunzione; 7 · si riaprono
-    metti('--chiudi', t < 0.5 ? dolce(tratto(t, 0.03, 0.08)) : 1 - dolce(tratto(t, 0.91, 0.97)))
-    metti('--palp', t < 0.205 || t > 0.892 ? 1 : 0)
-    metti('--giunta', t < 0.5 ? tratto(t, 0.066, 0.08) * (1 - tratto(t, 0.086, 0.098)) : tratto(t, 0.9, 0.91) * (1 - tratto(t, 0.918, 0.945)))
-    metti('--intro', 1 - tratto(t, 0.04, 0.075))
+    // 1 · l'occhio (visiera): mandorla A, raggio L; si chiude all'inizio, si apre sul quadro, si chiude e si riapre alla fine.
+    // Foto e testi entrano solo quando la mandorla li contiene interi; prima, nella fessura, solo luce e il segnale in caratteri.
+    const [A, Lr] = occhio(t)
+    const vis = dolce(tratto(A, 0.35, 0.7))
+    metti('--apre', vis)
+    metti('--intro', (1 - tratto(t, 0.04, 0.075)) * vis)
+    metti('--raggio', Lr)
+    metti('--raggio-op', Lr > 0 ? Math.min(1, Lr * 3) * (1 - dolce(tratto(A, 0.05, 0.45))) : 0)
+    if (!M.vw) { M.vw = s.clientWidth || innerWidth; M.vh = s.clientHeight || innerHeight; occhioSvg.current?.setAttribute('viewBox', `0 0 ${M.vw} ${M.vh}`) }
+    if (!M.occ && occhioSvg.current) {
+      const o = occhioSvg.current
+      M.occ = { svg: o, buio: [...o.querySelectorAll<SVGPathElement>('.buio')], luce: o.querySelector<SVGPathElement>('.luce'), orli: [...o.querySelectorAll<SVGPathElement>('.orlo')], grad: o.querySelector<SVGLinearGradientElement>('linearGradient'), chiave: '' }
+    }
+    if (M.occ) disegnaOcchio(M.occ, M.vw, M.vh, A, Lr)
+    M.segn?.disegna(t, Lr, A, Lr * (1 - dolce(tratto(A, 0.3, 0.55))))
 
     // 2 · autodiagnosi al buio
     metti('--dg', tratto(t, 0.092, 0.104) * (1 - tratto(t, 0.186, 0.196)))
@@ -448,14 +543,11 @@ export default function HudC() {
     const ct = String(k).padStart(2, '0') + '/' + NA
     if (ct !== M.conta) { M.conta = ct; if (conta.current) conta.current.textContent = ct }
 
-    // 3 · accensione del quadro: si apre da una riga; fuoco ed esposizione con un velo (niente filtri animati sul grande)
-    const on = t < 0.5 ? dolce(tratto(t, 0.2, 0.225)) : 1 - dolce(tratto(t, 0.875, 0.897))
-    metti('--on', vera ? 1 : on)
-    metti('--riga', t < 0.5 ? campana(t, 0.202, 0.012) : campana(t, 0.894, 0.01))
-    const fuoco = dolce(tratto(t, 0.205, 0.25)), espo = dolce(tratto(t, 0.205, 0.272))
+    // 3 · accensione del quadro (l'occhio si apre); fuoco ed esposizione con un velo (niente filtri animati sul grande)
+    const fuoco = dolce(tratto(t, 0.214, 0.255)), espo = dolce(tratto(t, 0.214, 0.274))
     metti('--espo', fase === 'avvio' ? 1 - espo : 0)
     metti('--sfoca', fase === 'avvio' ? 1 - fuoco : 0)
-    metti('--hud', tratto(t, 0.205, 0.235))
+    metti('--hud', tratto(t, 0.222, 0.245))
 
     // 4 · riconoscimento
     metti('--agg', dolce(tratto(t, 0.29, 0.312)))
@@ -561,6 +653,8 @@ export default function HudC() {
     if (ora.current) ora.current.textContent = new Date().toTimeString().slice(0, 8)
     if (conta.current && !conta.current.textContent) conta.current.textContent = '00/' + NA
 
+    const segn = !fermo && telaSegnale.current ? creaSegnale(telaSegnale.current) : null
+    segn?.ridimensiona(); M.segn = segn
     const crepa = telaCrepa.current ? creaCrepa(telaCrepa.current) : null
     crepa?.ridimensiona()
     const spinta: Spinta | null = !fermo && telaSpinta.current ? creaSpinta(telaSpinta.current) : null
@@ -569,7 +663,8 @@ export default function HudC() {
 
     let id = 0, inVista = false
     const ridimensiona = () => {
-      M.geo = null; if (M.t >= 0) applica(M.t)
+      M.geo = null; M.vw = 0; if (M.occ) M.occ.chiave = ''; segn?.ridimensiona()
+      if (M.t >= 0) applica(M.t)
       misuraLinea(); crepa?.ridimensiona(); spinta?.ridimensiona()
       if (!id) crepa?.pulisci()
     }
@@ -1128,13 +1223,32 @@ export default function HudC() {
           {/* l'incrinatura della visiera: sopra tutto, è sul vetro */}
           <canvas className="p-hudc-crepa" ref={telaCrepa} aria-hidden="true" />
         </div>
-        <div className="p-hudc-riga" aria-hidden="true" />
 
         <div className="p-hudc-taglio" aria-hidden="true" />
         {!fermo && <div className="p-hudc-intro">{intro}</div>}
-        <div className="p-hudc-palpebra su" aria-hidden="true" />
-        <div className="p-hudc-palpebra giu" aria-hidden="true" />
-        <div className="p-hudc-giunta" aria-hidden="true" />
+        {/* l'occhio: il buio a mandorla con il bordo sfumato, la luce nella fessura, il filo rosso; sopra, il raggio e il segnale */}
+        <svg className="p-hudc-occhio" ref={occhioSvg} preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="p-hudc-orlo" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stopColor="#ff2a2a" stopOpacity="0" />
+              <stop offset=".2" stopColor="#ff2a2a" stopOpacity=".55" />
+              <stop offset=".5" stopColor="#ff7a5a" stopOpacity="1" />
+              <stop offset=".8" stopColor="#ff2a2a" stopOpacity=".55" />
+              <stop offset="1" stopColor="#ff2a2a" stopOpacity="0" />
+            </linearGradient>
+            <radialGradient id="p-hudc-luce">
+              <stop offset="0" stopColor="#ffb070" stopOpacity=".55" />
+              <stop offset=".45" stopColor="#ff3b2f" stopOpacity=".22" />
+              <stop offset="1" stopColor="#ff3b2f" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          {Array.from({ length: NB_OCC }, (_, k) => <path key={k} className="buio" fillRule="evenodd" fillOpacity={k ? 0.22 : 1} />)}
+          <path className="luce" fill="url(#p-hudc-luce)" />
+          <path className="orlo largo" stroke="url(#p-hudc-orlo)" />
+          <path className="orlo" stroke="url(#p-hudc-orlo)" />
+        </svg>
+        <div className="p-hudc-raggio" aria-hidden="true" />
+        {!fermo && <canvas className="p-hudc-segnale" ref={telaSegnale} aria-hidden="true" />}
 
         {/* ── autodiagnosi: al buio, a visiera chiusa, prima che si accenda il quadro ── */}
         {!fermo && (

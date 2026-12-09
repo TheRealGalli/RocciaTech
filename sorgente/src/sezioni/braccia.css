@@ -65,7 +65,15 @@
 .s-braccia .b-verbi li{display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:3px;align-items:center;
   color:var(--mute);opacity:.32;transition:opacity .4s var(--ease),color .4s var(--ease)}
 .s-braccia .b-verbi li::before{content:"";grid-row:1;width:8px;height:8px;border:1px solid currentColor;transition:background-color .4s var(--ease)}
-.s-braccia .b-verbo{grid-row:1;grid-column:2;font:400 clamp(22px,2vw,30px)/1.1 var(--display);text-transform:uppercase}
+.s-braccia .b-riga{grid-row:1;grid-column:2;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+.s-braccia .b-verbo{font:400 clamp(22px,2vw,30px)/1.1 var(--display);text-transform:uppercase}
+/* cartellino: ciò che funziona oggi (ambra spenta) e ciò che aspetta il nucleo (azzurro tenue) */
+.s-braccia .b-quando{padding:3px 6px 2px;border:1px solid rgba(242,140,40,.38);border-radius:2px;
+  font:500 10.5px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:rgba(242,140,40,.8)}
+.s-braccia .b-quando.is-nucleo{border-color:rgba(111,211,255,.36);color:rgba(111,211,255,.8)}
+.s-braccia .b-attesa{margin-top:14px;max-width:34ch;font-size:clamp(15px,1.1vw,17px);line-height:1.5;color:var(--ink2);
+  opacity:.32;transition:opacity .4s var(--ease)}
+.s-braccia[data-n="3"] .b-attesa{opacity:1}
 .s-braccia .b-vnota{grid-row:2;grid-column:2;font:500 12.5px/1.4 var(--mono);letter-spacing:.08em;color:var(--ink2)}
 .s-braccia[data-n="1"] .b-verbi li:nth-child(-n+1),
 .s-braccia[data-n="2"] .b-verbi li:nth-child(-n+2),
@@ -104,18 +112,21 @@
   .s-braccia .b-meta-b{transform:translateX(calc((1 - var(--f,0)) * 100vw))}
   .s-braccia .b-nota{margin-top:14px;font-size:16px}
 
-  .s-braccia .b-q2::before{background:linear-gradient(180deg,rgba(6,5,5,.92) 0,rgba(6,5,5,.6) 34%,transparent 52%)}
+  .s-braccia .b-q2::before{background:linear-gradient(180deg,rgba(6,5,5,.92) 0,rgba(6,5,5,.7) 44%,transparent 60%)}
   /* niente will-change qui: la mano è più larga dello schermo */
-  .s-braccia .b-mano{left:50%;top:66%;width:min(118vw,64svh);will-change:auto}
+  .s-braccia .b-mano{left:50%;top:72%;width:min(118vw,64svh);will-change:auto}
   .s-braccia .b-testo2{left:var(--pad);right:var(--pad);top:calc(51px + 16px);max-width:none;
     transform:translateY(calc((1 - var(--h,0)) * 20px))}
   .s-braccia .b-titolo2{font-size:clamp(28px,8vw,40px)}
   .s-braccia .b-corpo{margin-top:10px;font-size:16px}
   .s-braccia .b-verbi{gap:6px;margin-top:14px}
-  /* sul telefono verbo e nota stanno sulla stessa riga */
-  .s-braccia .b-verbi li{grid-template-columns:auto auto 1fr;column-gap:8px;align-items:baseline}
-  .s-braccia .b-verbo{font-size:20px}
-  .s-braccia .b-vnota{grid-row:1;grid-column:3;font-size:12px;letter-spacing:.02em}
+  /* sul telefono: verbo e cartellino su una riga, nota sotto, tutto compatto */
+  .s-braccia .b-verbi li{column-gap:8px;row-gap:1px}
+  .s-braccia .b-verbo{font-size:19px}
+  .s-braccia .b-vnota{font-size:12px;letter-spacing:.02em}
+  .s-braccia .b-riga{flex-wrap:nowrap;gap:8px}
+  .s-braccia .b-quando{font-size:10px;letter-spacing:.1em;white-space:nowrap}
+  .s-braccia .b-attesa{margin-top:10px;font-size:16px;line-height:1.4}
 
   .s-braccia .b-chiave{font-size:clamp(32px,9.6vw,52px)}
   .s-braccia .b-k1{filter:none}

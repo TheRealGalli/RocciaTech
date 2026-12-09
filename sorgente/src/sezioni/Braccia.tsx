@@ -11,9 +11,9 @@ import './braccia.css'
       · Scarica  = linee nette che corrono sull'avambraccio fino al palmo e ne escono, strette, verso fuori campo, a impulsi;
       · Colpisce = un fronte d'urto che parte dal disco e attraversa lo schermo davanti alla mano, denso al centro e rado
                    ai bordi; poi resta acceso con fronti più calmi, a intervalli;
-      · Accende l'aria = l'impulso non si vede in volo: in una zona libera i caratteri si addensano in un piccolo globo
-                   azzurro-bianco (plasma), che lampeggia e scoppia in un anello d'urto che si allarga e si disfa;
-                   poi si ripete, più piccolo. È l'unico punto azzurro della sezione.
+      · Accende l'aria = l'impulso non si vede in volo: in più zone libere (cinque, tre sul telefono) i caratteri si
+                   addensano in piccoli globi azzurro-bianchi (plasma), che lampeggiano e scoppiano in anelli d'urto,
+                   uno dopo l'altro scorrendo, poi a ritmo irregolare, come fuochi. L'azzurro del campo è solo lì.
       Tra una figura e l'altra il quadrato del logo (la R con la spada, campionata in caratteri) attraversa lo schermo
       e lascia una scia che si disfa: il passaggio è guidato dallo scorrimento.
    3. buio, la mano resta scura e la frase di chiusura entra in due tempi. */
@@ -37,10 +37,11 @@ const VOCI = [
 // nascono una dopo l'altra mentre gli anelli si accendono, spariscono prima che il braccio esca
 const VITA = (k: number): Vita => [0.07 + k * 0.0175, 0.12 + k * 0.0175, 0.17 + k * 0.0056, 0.2 + k * 0.0056]
 
+// quando: ciò che funziona oggi con le batterie, e ciò che aspetta il nucleo
 const VERBI = [
-  { v: 'Scarica.', nota: 'energia alle armi compatibili' },
-  { v: 'Colpisce.', nota: 'peso a un colpo' },
-  { v: 'Accende l’aria.', nota: 'un impulso, un lampo azzurro, un’onda d’urto' },
+  { v: 'Scarica.', nota: 'energia alle armi compatibili', quando: 'Oggi', nucleo: false },
+  { v: 'Colpisce.', nota: 'peso a un colpo', quando: 'Oggi', nucleo: false },
+  { v: 'Accende l’aria.', nota: 'un impulso, un lampo azzurro, un’onda d’urto', quando: 'Con il nucleo', nucleo: true },
 ]
 
 /* ---------- Campo ASCII ---------- */
@@ -94,32 +95,59 @@ const urto = (rho: number, sd: number, p: number, r0: number, Rmax: number, cw: 
   return I
 }
 
-// plasma: u da 0 a 1 = raccolta dei caratteri, lampo, anello d'urto che si allarga e si disfa
-const plasma = (dG: number, sd: number, u: number, rg: number, Rg: number, diag: number, cw: number) => {
-  ACC = 0
+/* Accende l'aria: più globi di plasma, come fuochi. Punto in frazioni dello schermo (zone libere, mai sul testo),
+   grandezza, inizio dentro la finestra di p3 (uno dopo l'altro scorrendo), periodo del ritorno a intervalli (ms). */
+const FUOCHI = [
+  { x: 0.45, y: 0.24, k: 1, da: 0, per: 2300 },
+  { x: 0.93, y: 0.3, k: 0.7, da: 0.14, per: 3100 },
+  { x: 0.21, y: 0.13, k: 0.8, da: 0.28, per: 2700 },
+  { x: 0.47, y: 0.75, k: 0.9, da: 0.42, per: 3500 },
+  { x: 0.91, y: 0.82, k: 0.75, da: 0.56, per: 2900 },
+]
+const FUOCHI_TEL = [
+  { x: 0.2, y: 0.62, k: 0.85, da: 0, per: 2500 },
+  { x: 0.76, y: 0.58, k: 0.7, da: 0.25, per: 3200 },
+  { x: 0.45, y: 0.93, k: 0.85, da: 0.5, per: 2800 },
+]
+const DURATA_FUOCO = 0.44                 // in unità di p3
+// stato di ogni fuoco, ricalcolato a ogni fotogramma in un'unica memoria:
+// 0 x, 1 y, 2 rg, 3 rIn, 4 racc, 5 lampo, 6 resto, 7 bu, 8 rR, 9 wr, 10 globo, 11 ampiezza, 12 raggio utile
+const NF = 13
+const FS = new Float64Array(FUOCHI.length * NF)
+
+const preparaFuoco = (o: number, x: number, y: number, rg: number, Rg: number, anello: number, cw: number, u: number, amp: number) => {
   const racc = dolce(tratto(u, 0, 0.3))
   const lampo = tratto(u, 0.28, 0.36) * (1 - tratto(u, 0.36, 0.46))
-  const resto = 1 - tratto(u, 0.36, 0.6)
   const bu = tratto(u, 0.36, 1)
+  const rR = rg + (1 - (1 - bu) * (1 - bu)) * anello, wr = cw * (1.2 + 2 * bu)
+  const globo = rg * (1 + 0.6 * lampo)
+  FS[o] = x; FS[o + 1] = y; FS[o + 2] = rg; FS[o + 3] = Rg * (1 - racc) + rg * racc
+  FS[o + 4] = racc; FS[o + 5] = lampo; FS[o + 6] = 1 - tratto(u, 0.36, 0.6); FS[o + 7] = bu
+  FS[o + 8] = rR; FS[o + 9] = wr; FS[o + 10] = globo; FS[o + 11] = amp
+  FS[o + 12] = bu > 0 ? Math.max(globo, rR + 3 * wr) : Math.max(globo, FS[o + 3] + 2 * cw)
+}
+
+// un fuoco su una cella: raccolta dei caratteri, globo azzurro-bianco, anello d'urto che si allarga e si disfa
+const fuoco = (o: number, dG: number, sd: number, cw: number) => {
+  ACC = 0
+  const rg = FS[o + 2], racc = FS[o + 4], lampo = FS[o + 5], bu = FS[o + 7], globo = FS[o + 10]
   let I = 0
-  if (bu <= 0 && dG > rg && sd < 0.5 + 0.5 * racc) {                 // anello di caratteri che si stringe sul punto
-    const di = dG - (Rg * (1 - racc) + rg * racc)
+  if (bu <= 0 && dG > rg && sd < 0.5 + 0.5 * racc) {
+    const di = dG - FS[o + 3]
     if (di > -2 * cw && di < 2 * cw) I = (0.35 + 0.4 * racc) * (1 - Math.abs(di) / (2 * cw))
   }
-  const globo = rg * (1 + 0.6 * lampo)
-  if (dG < globo) {                                                  // il globo: denso, azzurro, cuore bianco freddo
-    const k = (racc * resto + lampo) * (1 - 0.4 * dG / globo)
+  if (dG < globo) {
+    const k = (racc * FS[o + 6] + lampo) * (1 - 0.4 * dG / globo)
     if (k > I) { I = k; ACC = k > 0.5 ? (dG < globo * 0.5 && (racc > 0.85 || lampo > 0.3) ? 5 : 4) : 0 }
   }
-  if (bu > 0 && sd > bu * 0.85) {                                    // anello d'urto
-    const rR = rg + (1 - (1 - bu) * (1 - bu)) * 0.35 * diag, wr = cw * (1.2 + 2 * bu)
-    const dr = dG - rR
+  if (bu > 0 && sd > bu * 0.85) {
+    const wr = FS[o + 9], dr = dG - FS[o + 8]
     if (dr > -3 * wr && dr < 3 * wr) {
       const v = Math.exp(-(dr * dr) / (wr * wr)) * Math.pow(1 - bu, 0.6) * (0.5 + 0.5 * sd)
       if (v > I) { I = v; ACC = v > 0.6 && bu < 0.4 ? 2 : 0 }
     }
   }
-  return I
+  return I * FS[o + 11]
 }
 
 /* Logo in caratteri: l'immagine della barra campionata su una griglia LG×LG (alfa e «bianco» per cella). */
@@ -335,7 +363,7 @@ export default function Braccia() {
     const m = dolce(tratto(t, 0.2, 0.3)), sc = 0.72 + 0.28 * m
     const S = (stretto ? Math.min(1.18 * W, 0.64 * H) : Math.min(0.92 * H, 0.62 * W)) * sc
     const cx = (stretto ? 0.5 : 0.7) * W
-    const cy = (stretto ? 0.66 : 0.53) * H + (1 - m) * 0.75 * H
+    const cy = (stretto ? 0.72 : 0.53) * H + (1 - m) * 0.75 * H
     const Rmax = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) * 1.02
     const r0 = 0.09 * S, diag = Math.hypot(W, H)
 
@@ -346,9 +374,9 @@ export default function Braccia() {
     const w1 = (1 - w0) * (1 - via1), w2 = via1 * (1 - via2), w3 = via2
     const p1 = tratto(t, 0.32, 0.41)                                  // la corrente arriva e passa
     const p2 = tratto(t, 0.485, 0.57)                                 // il fronte attraversa lo schermo
-    const p3 = tratto(t, 0.61, 0.73)                                  // raccolta, lampo, anello
-    const calmo2 = tratto(t, 0.56, 0.585), calmo3 = tratto(t, 0.725, 0.75)   // poi la forma calma, a intervalli
-    const c2 = (ora / 1700) % 1, c3 = (ora / 2400) % 1
+    const p3 = tratto(t, 0.61, 0.75)                                  // i fuochi partono uno dopo l'altro
+    const calmo2 = tratto(t, 0.56, 0.585)                             // poi la forma calma, a intervalli
+    const c2 = (ora / 1700) % 1
     const kBase = 0.55 + 0.45 * w0
     const ys = ((ora * 0.00008) % 1) * H              // linea di scansione della griglia a riposo
 
@@ -370,8 +398,18 @@ export default function Braccia() {
     const spinta = eC < 900 ? 1 + 0.3 * Math.exp(-eC / 300) : 1
 
     // Accende l'aria: un punto libero lontano dal palmo
-    const gx = (stretto ? 0.3 : 0.45) * W, gy = (stretto ? 0.5 : 0.24) * H
-    const rg = 3.2 * ch, Rg = 0.26 * Math.min(W, H)
+    const fuochi = stretto ? FUOCHI_TEL : FUOCHI, nF = fuochi.length
+    if (w3 > 0) for (let n = 0; n < nF; n++) {
+      const f = fuochi[n]
+      const us = tratto(p3, f.da, f.da + DURATA_FUOCO)
+      let u = us, amp = us > 0 ? 1 : 0
+      if (us >= 1) {                                 // finito il suo turno, ritorna a intervalli (periodi diversi: ritmo irregolare)
+        const c = (ora / f.per + f.da * 3.7) % 1
+        u = Math.min(1, c * 1.5); amp = c * 1.5 < 1 ? 0.8 : 0
+      }
+      preparaFuoco(n * NF, f.x * W, f.y * H, (stretto ? 3 : 3.2) * ch * f.k, 0.22 * Math.min(W, H) * f.k,
+        0.32 * diag * f.k, cw, u, amp)
+    }
 
     // passaggio: il quadrato del logo attraversa lo schermo in diagonale lieve e lascia una scia
     const q = tratto(t, PASSAGGI[0] - 0.03, PASSAGGI[0] + 0.03) || 0
@@ -435,14 +473,15 @@ export default function Braccia() {
           if (w2 * I2 > I) { I = w2 * I2; acc = a2 }
         }
 
-        // globo di plasma e anello d'urto, poi globi più piccoli a intervalli
+        // fuochi di plasma: globi e anelli d'urto in più punti
         if (w3 > 0) {
-          const ex = x - gx, ey = y - gy
-          const dG = Math.sqrt(ex * ex + ey * ey)
           let I3 = 0, a3 = 0
-          if (calmo3 < 1) { I3 = plasma(dG, sd, p3, rg, Rg, diag, cw) * (1 - calmo3); a3 = ACC }
-          if (calmo3 > 0) {
-            const v = plasma(dG, sd, c3, rg * 0.8, Rg * 0.7, diag * 0.5, cw) * 0.7 * calmo3
+          for (let n = 0; n < nF; n++) {
+            const o = n * NF
+            if (FS[o + 11] <= 0) continue
+            const ex = x - FS[o], ey = y - FS[o + 1], d2 = ex * ex + ey * ey, rM = FS[o + 12]
+            if (d2 > rM * rM) continue
+            const v = fuoco(o, Math.sqrt(d2), sd, cw)
             if (v > I3) { I3 = v; a3 = ACC }
           }
           if (w3 * I3 > I) { I = w3 * I3; acc = a3 }
@@ -633,9 +672,13 @@ export default function Braccia() {
             <p className="b-corpo">Non serve a volare. Serve a colpire.</p>
             <ol className="b-verbi">
               {VERBI.map(x => (
-                <li key={x.v}><span className="b-verbo">{x.v}</span><span className="b-vnota">{x.nota}</span></li>
+                <li key={x.v}>
+                  <span className="b-riga"><span className="b-verbo">{x.v}</span><span className={'b-quando' + (x.nucleo ? ' is-nucleo' : '')}>{x.quando}</span></span>
+                  <span className="b-vnota">{x.nota}</span>
+                </li>
               ))}
             </ol>
+            <p className="b-attesa">Chiede più energia di quanta ne dia un modulo. Aspetta il nucleo.</p>
           </div>
         </div>
 

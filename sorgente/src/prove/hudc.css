@@ -1,5 +1,5 @@
 /* Dentro l'elmo · variante C: la ripresa delle telecamere dell'elmo, con sopra l'interfaccia.
-   Variabili scritte da HudC.tsx sul nodo .p-hudc-schermo (0..1): --chiudi --palp --giunta --intro --dg --dgp --on --riga --hud
+   Variabili scritte da HudC.tsx sul nodo .p-hudc-schermo (0..1): --apre --intro --raggio --raggio-op --dg --dgp --hud
    --espo --sfoca --agg --sch --lab --q --taglio --punta --rum; dalla sequenza dello sparo: --al --lin --anti.
    Attributi: data-fase, data-vera, data-stretta (elmo|palmo), data-ok-<foto>, data-fonte (sx|dx, chi spara),
    data-scarto (sx|dx, dove va l'unità), data-spinta, data-colpito (a|b).
@@ -16,7 +16,7 @@
 .p-hudc{position:relative;height:700vh;background:#000;--r:#ff3b2f;--r2:rgba(255,59,47,.38);--r3:rgba(255,59,47,.14);--a:var(--anima);--w:#f6ebdf;--w2:rgba(246,235,223,.6)}
 .p-hudc .p-hudc-schermo{
   position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:#000;isolation:isolate;
-  --chiudi:0;--palp:1;--giunta:0;--intro:1;--dg:0;--dgp:0;--on:1;--riga:0;--hud:0;--espo:0;--sfoca:0;--agg:0;--sch:0;--lab:0;--q:0;--taglio:0;--punta:0;--al:0;--lin:0;--anti:0;--rum:.15;
+  --apre:1;--intro:1;--raggio:0;--raggio-op:0;--dg:0;--dgp:0;--hud:0;--espo:0;--sfoca:0;--agg:0;--sch:0;--lab:0;--q:0;--taglio:0;--punta:0;--al:0;--lin:0;--anti:0;--rum:.15;
   /* la griglia */
   --col:clamp(220px,19vw,380px);
   --gap:clamp(16px,2.4vw,48px);
@@ -35,7 +35,8 @@
 .p-hudc .p-hudc-bt>.fantasma{visibility:hidden}
 
 /* ── la ripresa ─────────────────────────────────────────────────────────── */
-.p-hudc .p-hudc-vetro{position:absolute;inset:0;z-index:1;clip-path:inset(calc(50% - var(--on) * 50%) 0 calc(50% - var(--on) * 50%) 0)}
+/* la ripresa entra in dissolvenza solo quando l'occhio è abbastanza aperto da contenerla (niente ritagli netti) */
+.p-hudc .p-hudc-vetro{position:absolute;inset:0;z-index:1;opacity:var(--apre)}
 .p-hudc .p-hudc-mondo{position:absolute;inset:0}
 .p-hudc .p-hudc-scarto{position:absolute;inset:0}
 /* lo scarto (solo la figura) lo muove il codice: livello proprio solo nella fase che lo usa (grande quanto lo schermo, non di più) */
@@ -249,12 +250,16 @@
 /* ── sopra la ripresa: stacco d'ottica, testo d'apertura, palpebre, giunzione rossa, riga d'accensione ─────── */
 .p-hudc .p-hudc-taglio{position:absolute;inset:0;z-index:5;background:#000;opacity:var(--taglio);pointer-events:none}
 .p-hudc .p-hudc-intro{position:absolute;left:var(--pad);top:50%;z-index:6;max-width:min(46ch,calc(50vw - var(--pad) - 24px),88vw);transform:translateY(calc(-50% - (1 - var(--intro)) * 3vh));opacity:var(--intro);text-shadow:0 2px 18px #000}
-.p-hudc .p-hudc-palpebra{position:absolute;left:-6%;right:-6%;height:62%;z-index:7;background:#000;opacity:var(--palp);pointer-events:none}
-.p-hudc .p-hudc-palpebra.su{top:0;border-radius:0 0 50% 50% / 0 0 24% 24%;box-shadow:inset 0 -2px 0 rgba(255,59,47,.3);transform:translate3d(0,calc((var(--chiudi) - 1) * 104%),0)}
-.p-hudc .p-hudc-palpebra.giu{bottom:0;border-radius:50% 50% 0 0 / 24% 24% 0 0;box-shadow:inset 0 2px 0 rgba(255,59,47,.3);transform:translate3d(0,calc((1 - var(--chiudi)) * 104%),0)}
-.p-hudc .p-hudc-giunta{position:absolute;left:10%;right:10%;top:50%;height:2px;margin-top:-1px;z-index:8;pointer-events:none;opacity:var(--giunta);transform:scaleX(calc(.25 + .75 * var(--giunta)));
-  background:linear-gradient(90deg,transparent,#ff2a2a 18%,#ff6a50 50%,#ff2a2a 82%,transparent);box-shadow:0 0 18px 3px rgba(255,42,42,.5)}
-.p-hudc .p-hudc-riga{position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;z-index:8;pointer-events:none;background:#ffd8c6;box-shadow:0 0 22px 4px rgba(255,59,47,.8);opacity:var(--riga);transform:scaleX(calc(.15 + .85 * var(--riga)))}
+.p-hudc .p-hudc-occhio{position:absolute;inset:0;width:100%;height:100%;z-index:7;pointer-events:none;overflow:visible}
+.p-hudc .p-hudc-occhio .buio{fill:#000}
+.p-hudc .p-hudc-occhio .orlo{fill:none;stroke-width:1.6;stroke-linejoin:round}
+.p-hudc .p-hudc-occhio .orlo.largo{stroke-width:9;stroke-opacity:.16}
+/* il raggio: una linea di luce che si allunga dal centro ai bordi, più accesa al centro; l'alone è un gradiente, non un filtro */
+.p-hudc .p-hudc-raggio{position:absolute;left:0;right:0;top:50%;height:24px;margin-top:-12px;z-index:8;pointer-events:none;opacity:var(--raggio-op);transform:scaleX(var(--raggio))}
+.p-hudc .p-hudc-raggio::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:linear-gradient(90deg,transparent,rgba(255,59,47,.8) 12%,#ffe2cf 50%,rgba(255,59,47,.8) 88%,transparent)}
+.p-hudc .p-hudc-raggio::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent,rgba(255,59,47,.22) 42%,rgba(255,59,47,.22) 58%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent)}
+/* il segnale in caratteri dentro la fessura: tela bassa, solo la fascia */
+.p-hudc .p-hudc-segnale{position:absolute;left:0;top:50%;width:100%;height:28px;margin-top:-14px;z-index:8;pointer-events:none}
 
 /* ── autodiagnosi: al buio, a visiera chiusa; a schermo largo su due colonne (marchio | elenco) ─────── */
 .p-hudc .p-hudc-diagnosi{--rh:20px;--vis:12;position:absolute;inset:0;z-index:9;display:grid;place-items:center;padding:calc(51px + 16px) var(--pad) 24px;pointer-events:none;
@@ -271,7 +276,8 @@
 .p-hudc .p-hudc-diagnosi .barra{position:relative;display:block;height:2px;margin:16px 0 8px;background:var(--r3)}
 .p-hudc .p-hudc-diagnosi .barra u{position:absolute;inset:0;background:var(--r);transform-origin:left;transform:scaleX(var(--dgp))}
 .p-hudc .p-hudc-diagnosi em{display:flex;justify-content:space-between;font-style:normal;color:var(--w2);font-variant-numeric:tabular-nums}
-.p-hudc .p-hudc-diagnosi .log{height:calc(var(--rh) * var(--vis));overflow:hidden}
+/* le righe che salgono non vengono mai tagliate a metà: in alto sfumano */
+.p-hudc .p-hudc-diagnosi .log{--sale:clamp(0,var(--dgp) * var(--n) - var(--vis),1);height:calc(var(--rh) * var(--vis));overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 calc(var(--rh) * 1.5 * var(--sale)));mask-image:linear-gradient(to bottom,transparent,#000 calc(var(--rh) * 1.5 * var(--sale)))}
 .p-hudc .p-hudc-diagnosi ol{margin:0;padding:0;list-style:none;transform:translate3d(0,calc(max(0,var(--dgp) * var(--n) - var(--vis)) * var(--rh) * -1),0)}
 .p-hudc .p-hudc-diagnosi li{display:flex;align-items:center;gap:12px;height:var(--rh);opacity:clamp(0,calc(var(--dgp) * var(--n) - var(--i)),1)}
 .p-hudc .p-hudc-diagnosi li s{text-decoration:none;color:var(--r);font-variant-numeric:tabular-nums}
@@ -279,7 +285,7 @@
 .p-hudc .p-hudc-diagnosi li i{flex:1;min-width:12px;height:0;border-bottom:1px dotted var(--r2);transform:translateY(3px)}
 .p-hudc .p-hudc-diagnosi li b{font-weight:600;color:var(--a);opacity:clamp(0,calc((var(--dgp) * var(--n) - var(--i) - .55) * 3),1)}
 .p-hudc .p-hudc-diagnosi .pronta{margin-top:16px;letter-spacing:.32em;color:var(--a);opacity:clamp(0,calc((var(--dgp) - .965) * 40),1)}
-@media (max-height:620px){.p-hudc .p-hudc-diagnosi{--vis:7}.p-hudc .p-hudc-diagnosi .log{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 24%);mask-image:linear-gradient(to bottom,transparent,#000 24%)}}
+@media (max-height:620px){.p-hudc .p-hudc-diagnosi{--vis:7}}
 
 @keyframes p-hudc-gira{to{transform:translate(-50%,-50%) rotate(360deg)}}
 @keyframes p-hudc-batte{50%{opacity:.15}}
