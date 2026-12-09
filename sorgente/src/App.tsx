@@ -24,7 +24,21 @@ const Dentro = lazy(prove[scelta] ?? prove[HUD])
 const TELEFONO = matchMedia('(max-width: 820px)').matches
 
 // id="top" sta sulla prima sezione (Apertura)
+// Le foto si preparano prima che servano: una alla volta, a pagina ferma, così non si decodificano mentre si scorre.
+function scaldaFoto() {
+  const foto = [...document.querySelectorAll<HTMLImageElement>('main img')]
+  let i = 0
+  const prossima = () => {
+    const im = foto[i++]; if (!im) return
+    im.loading = 'eager'
+    const poi = () => setTimeout(prossima, 60)
+    im.decode().then(poi, poi)
+  }
+  setTimeout(prossima, 1200)
+}
+
 export default function App() {
+  useEffect(() => { if (document.readyState === 'complete') scaldaFoto(); else addEventListener('load', scaldaFoto, { once: true }) }, [])
   const [sceso, setSceso] = useState(false)
   useEffect(() => {
     const leggi = () => setSceso(scrollY > 24)
@@ -36,7 +50,7 @@ export default function App() {
       <header className={`nav${sceso ? ' is-scrolled' : ''}`}>
         <div className="nav-bar">
           <a className="nav-brand" href="#top" aria-label="RocciaTech, torna all'inizio">
-            <img src={`${B}img/logo-roccia-tech.png?v=2`} alt="" width={32} height={32} />
+            <img src={`${B}img/logo-roccia-tech.png?v=3`} alt="" width={32} height={32} />
             <span>RocciaTech.com</span>
           </a>
           <a className="nav-ig" href="https://www.instagram.com/therealgallo.recs/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" /></svg></a>

@@ -6,11 +6,15 @@
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+  /* le lettere tonde sporgono dalla riga: il fondo ritagliato sul testo deve coprirle */
+  padding-block: 0.08em;
+  margin-block: -0.08em;
 }
 
 .shiny-text__glow {
   position: absolute;
   inset: 0;
+  padding-block: 0.08em;
   background-repeat: no-repeat;
   background-size: 100% 100%;
   -webkit-background-clip: text;

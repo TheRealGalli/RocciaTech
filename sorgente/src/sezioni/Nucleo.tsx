@@ -218,15 +218,18 @@ const TINTE = ['#5c3315', '#97571f', '#d98430', '#ffc27a']
 const GLIFO = Uint8Array.from({ length: 256 }, (_, l) => Math.min(RAMPA.length - 1, Math.floor(Math.pow(l / 255, 0.6) * RAMPA.length)))
 const TINTA = Uint8Array.from({ length: 256 }, (_, l) => (l < 40 ? 0 : l < 95 ? 1 : l < 170 ? 2 : 3))
 
-type Dati = { im: HTMLImageElement; N: number; lum: Uint8Array; rame: Uint8Array; bordo: Uint8Array; M: number }
+type Dati = { im: HTMLImageElement; fonte: CanvasImageSource; N: number; lum: Uint8Array; rame: Uint8Array; bordo: Uint8Array; M: number }
 
 /* Una volta sola: luminanza, contatti di rame e mappa dei bordi della foto (per scegliere dove nascono i primi caratteri). */
-function preparaDati(im: HTMLImageElement): Dati {
-  const N = im.naturalWidth || LATO
-  const vuoto: Dati = { im, N, lum: new Uint8Array(0), rame: new Uint8Array(0), bordo: new Uint8Array(0), M: 0 }
+// sul telefono metà risoluzione: un quarto del lavoro, e i caratteri sono comunque più grandi dei pixel
+const latoDati = (im: HTMLImageElement) => (innerWidth <= 820 ? LATO >> 1 : im.naturalWidth || LATO)
+
+function preparaDati(im: HTMLImageElement, fonte: CanvasImageSource = im): Dati {
+  const N = latoDati(im)
+  const vuoto: Dati = { im, fonte, N, lum: new Uint8Array(0), rame: new Uint8Array(0), bordo: new Uint8Array(0), M: 0 }
   const c = document.createElement('canvas'); c.width = c.height = N
   const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return vuoto
-  g.drawImage(im, 0, 0, N, N)
+  g.drawImage(fonte, 0, 0, N, N)
   let d: Uint8ClampedArray
   try { d = g.getImageData(0, 0, N, N).data } catch { return vuoto }
   c.width = c.height = 0                                   // libera subito la tela di appoggio
@@ -249,7 +252,7 @@ function preparaDati(im: HTMLImageElement): Dati {
     const gy = m[i + M - 1] + 2 * m[i + M] + m[i + M + 1] - m[i - M - 1] - 2 * m[i - M] - m[i - M + 1]
     bordo[i] = Math.min(255, Math.hypot(gx, gy) * 1.2)
   }
-  return { im, N, lum, rame, bordo, M }
+  return { im, fonte, N, lum, rame, bordo, M }
 }
 
 type Tela = {
@@ -318,7 +321,7 @@ function disegnaZoom(cv: HTMLCanvasElement, z: Tela, s: number, X0: number, Y0: 
     if (sx1 > sx0 && sy1 > sy0) {
       g.globalAlpha = foto
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'
-      g.drawImage(d.im, sx0, sy0, sx1 - sx0, sy1 - sy0,
+      g.drawImage(d.fonte, sx0, sy0, sx1 - sx0, sy1 - sy0,
         (X0 + (sx0 - fx) * s1) * dpr, (Y0 + (sy0 - fy) * s1) * dpr, (sx1 - sx0) * s1 * dpr, (sy1 - sy0) * s1 * dpr)
     }
   }
@@ -701,10 +704,12 @@ function Scena() {
       const im = new Image()
       im.decoding = 'async'
       im.src = img('petto')
-      im.decode().then(() => {
-        // la preparazione (una volta sola) va fuori dal fotogramma corrente
-        setTimeout(() => { z.dati = preparaDati(im); aggiorna(st.current.t) }, 0)
-      }).catch(() => {})                          // niente foto: la scena prosegue con la sede vettoriale
+      // decodifica e riduzione fuori dal filo principale; la preparazione (una volta sola) fuori dal fotogramma corrente
+      // la copia già decodificata resta in memoria: la tela la disegna senza doverla decodificare al primo fotogramma
+      im.decode()
+        .then(() => (innerWidth <= 820 && typeof createImageBitmap === 'function' ? createImageBitmap(im).catch(() => null) : null))
+        .then(bmp => { setTimeout(() => { z.dati = preparaDati(im, bmp ?? im); aggiorna(st.current.t) }, 0) })
+        .catch(() => {})                          // niente foto: la scena prosegue con la sede vettoriale
     }
     if (cv) {
       const via = dolce(tratto(t, TT.sciogli[0], TT.sciogli[1]))

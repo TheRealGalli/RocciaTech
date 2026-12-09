@@ -68,7 +68,7 @@
 
 /* grande numero di fase */
 .s-viste .vi-fase{grid-area:fase; position:relative; z-index:2; align-self:end; justify-self:end; display:flex; align-items:flex-end; gap:8px}
-.s-viste .vi-cifra{display:inline-block; overflow:hidden; line-height:.84}
+.s-viste .vi-cifra{display:inline-block; overflow:hidden; line-height:.84; padding-top:.06em; margin-top:-.06em}
 .s-viste .vi-cifra b{display:block; font:400 clamp(110px,13vw,210px)/.84 var(--display); color:var(--ink); animation:vi-rullo .7s var(--ease) both}
 .s-viste .vi-di{font:500 14px/1 var(--mono); letter-spacing:.18em; color:var(--anima); padding-bottom:.6em}
 

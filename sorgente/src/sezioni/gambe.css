@@ -88,7 +88,7 @@
 /* GINOCCHIO: a destra, prima una fessura orizzontale ambra, poi la maschera si apre in altezza */
 .s-gambe .gb-ginocchio{right:calc(var(--pad) + 44px); top:36svh; text-align:right; opacity:var(--o2)}
 .s-gambe .gb-ginocchio .gb-nome{font-size:clamp(48px,7vw,124px)}
-.s-gambe .gb-maschera{clip-path:inset(calc((1 - var(--e2)) * 50%) 0 calc((1 - var(--e2)) * 50%) 0)}
+.s-gambe .gb-maschera{clip-path:inset(calc((1 - var(--e2)) * (50% + .06em) - .06em) 0 calc((1 - var(--e2)) * (50% + .06em) - .06em) 0)}
 .s-gambe .gb-fessura{
   position:absolute; left:0; right:0; top:50%; height:1px; background:var(--anima);
   transform:scaleX(min(1, calc(var(--e2) * 3))); transform-origin:right;

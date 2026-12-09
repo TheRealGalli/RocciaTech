@@ -450,8 +450,9 @@ function ElmoTel() {
     const FvA = lim(fronteV(pA)), FnA = lim(fronteV(pA) - BANDA)
     const FvB = lim(fronteV(pB)), FnB = lim(fronteV(pB) - BANDA)
     taglia(fronte.current, FvA <= 0 ? 'none' : FvA >= 1 ? 'inset(0 0 100% 0)' : `inset(0 0 ${(6 + 88 * FvA).toFixed(2)}% 0)`)
-    taglia(imA.current, FnA <= 0 || FvB >= 1 ? 'inset(0 0 100% 0)' : `inset(${pc(1 - FnA)} ${pc(FvB)} 0 0)`)
-    taglia(imR.current, FnB <= 0 ? 'inset(0 0 0 100%)' : `inset(0 0 0 ${pc(1 - FnB)})`)
+    // nascoste restano con un filo trasparente in vista: così la foto è già decodificata quando entra
+    taglia(imA.current, FnA <= 0 || FvB >= 1 ? 'inset(0 0 99.6% 0)' : `inset(${pc(1 - FnA)} ${pc(FvB)} 0 0)`)
+    taglia(imR.current, FnB <= 0 ? 'inset(0 0 0 99.6%)' : `inset(0 0 0 ${pc(1 - FnB)})`)
     el.style.setProperty('--f1', (1 - tratto(FvA, 0.36, 0.5)).toFixed(3))
     el.style.setProperty('--vv', (v / 2).toFixed(4))                 // indicatore sotto le linguette
     ridisegna(pA, pB, forza)
