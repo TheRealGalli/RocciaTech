@@ -1,0 +1,120 @@
+/* Apertura: copertina a scena ferma.
+   Variabili scritte da Apertura.tsx sul nodo della sezione (tutte 0..1 tranne --w):
+   --s figura che cresce e sale · --d righe del titolo che si separano · --w parole scritte (conteggio)
+   --v frase visibile · --e etichette · --c invito a scorrere.
+   Piani: bagliore 0, titolo 1, figura 2, etichette 3, testi 4. */
+
+.s-apertura{
+  --s:0; --d:0; --w:3; --v:1; --e:0; --c:1;
+  position:relative;height:220vh;background:var(--bg)
+}
+.s-apertura[data-tocco]{height:180vh}
+
+.s-apertura .ap-scena{position:sticky;top:0;height:100svh;overflow:hidden;isolation:isolate}
+
+/* --- bagliore ambra dietro la figura: respira appena e cresce con la figura */
+.s-apertura .ap-bagliore{
+  position:absolute;z-index:0;left:50%;top:44%;width:min(92vmin,980px);aspect-ratio:1;pointer-events:none;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--anima) 34%,transparent),color-mix(in srgb,var(--anima) 12%,transparent) 45%,transparent 72%);
+  transform:translate(-50%,-50%) scale(calc(.9 + var(--s) * .22));
+  opacity:calc(.6 + var(--s) * .35);
+  animation:ap-respira 6s ease-in-out infinite alternate
+}
+@keyframes ap-respira{from{filter:brightness(.85)}to{filter:brightness(1.15)}}
+
+/* --- titolo gigante, dietro la figura; le due righe vanno in direzioni opposte */
+.s-apertura .ap-titolo{
+  position:absolute;z-index:1;left:0;right:0;top:50%;margin:0;transform:translateY(-54%);
+  font:400 clamp(96px,19.5vw,380px)/.84 var(--display);text-transform:uppercase;letter-spacing:.005em;
+  pointer-events:none;user-select:none;opacity:calc(1 - var(--e) * .55)
+}
+.s-apertura .ap-riga{display:block;overflow:hidden;padding:.02em 0;white-space:nowrap}
+.s-apertura .ap-riga>span{display:inline-block;animation:ap-sale 1.1s cubic-bezier(.2,.8,.2,1) both}
+.s-apertura .ap-riga--1{padding-left:3.5vw;color:var(--ink);transform:translateX(calc(var(--d) * -16vw))}
+.s-apertura .ap-riga--2{
+  padding-left:56vw;color:transparent;-webkit-text-stroke:2px var(--anima);
+  transform:translateX(calc(var(--d) * 14vw))
+}
+.s-apertura .ap-riga--2>span{animation-delay:.15s}
+@keyframes ap-sale{from{transform:translateY(100%)}to{transform:none}}
+
+/* --- figura: contenitore con le proporzioni della foto; cresce attorno al petto e sale */
+.s-apertura .ap-figura{
+  position:absolute;z-index:2;left:50%;bottom:-1svh;height:min(97svh,128vw);aspect-ratio:864/1152;
+  transform:translate(-50%,calc(var(--s) * -7svh)) scale(calc(1 + var(--s) * .1));
+  transform-origin:50% 30%
+}
+.s-apertura .ap-ascii{position:absolute;inset:0}
+
+/* --- voci sulla figura: componente comune Voce (src/Voce.tsx, src/voce.css) */
+
+/* --- testi: etichetta in alto, frase in basso a sinistra che si scrive parola per parola */
+.s-apertura .ap-testo{position:absolute;z-index:4;inset:calc(51px + 4.5svh) 5vw 9svh;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+.s-apertura .ap-testo .eyebrow{animation:ap-appare .9s .35s ease both}
+@keyframes ap-appare{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.s-apertura .ap-zona{position:relative;max-width:min(30ch,32vw)}
+.s-apertura .ap-frase{
+  margin:0;font-size:clamp(18px,1.55vw,23px);line-height:1.5;color:var(--ink2);
+  opacity:var(--v);transform:translateY(calc((1 - var(--v)) * -18px))
+}
+.s-apertura .ap-frase>span{
+  --o:clamp(0, var(--w) - var(--k), 1);
+  display:inline;opacity:var(--o)
+}
+.s-apertura .ap-frase>span:nth-child(-n+3){color:var(--ink)}
+.s-apertura .ap-legenda{display:none}
+
+/* --- invito a scorrere: in fondo a destra, sparisce appena si scorre */
+.s-apertura .ap-scorri{
+  position:absolute;z-index:4;right:5vw;bottom:4svh;display:flex;flex-direction:column;align-items:center;gap:10px;
+  font:500 11px/1 var(--mono);letter-spacing:.28em;text-transform:uppercase;color:var(--mute);
+  opacity:var(--c);transform:translateY(calc((1 - var(--c)) * 10px));pointer-events:none
+}
+.s-apertura .ap-scorri i{position:relative;width:1px;height:46px;overflow:hidden;background:var(--line2)}
+.s-apertura .ap-scorri i::after{content:"";position:absolute;left:0;top:0;width:1px;height:40%;background:var(--anima);animation:ap-goccia 1.8s cubic-bezier(.6,0,.3,1) infinite}
+@keyframes ap-goccia{from{transform:translateY(-100%)}to{transform:translateY(260%)}}
+
+/* revisione: su schermo largo il cartellino dell'elmo arriva dove sta l'etichetta in alto: l'etichetta si spegne quando entrano i cartellini
+   (fill-mode backwards: finita l'animazione d'ingresso, comanda di nuovo l'opacità scritta qui) */
+@media (min-width:820px){
+  .s-apertura .ap-testo .eyebrow{animation-fill-mode:backwards;opacity:clamp(0, 1 - var(--e) * 3, 1)}
+}
+
+/* --- schermi medi: la figura si sposta a destra per lasciare spazio alla frase, fili più corti */
+@media (min-width:820px) and (max-width:1180px){
+  .s-apertura .ap-figura{left:58%;height:min(90svh,110vw)}
+  .s-apertura .ap-bagliore{left:58%}
+  .s-apertura .ap-riga--2{padding-left:60vw}
+  .s-apertura .ap-zona{max-width:min(28ch,34vw)}
+}
+
+/* --- telefono: titolo e frase in alto, figura grande in basso; le etichette diventano una legenda numerata
+   al posto della frase, sulla figura restano solo i punti con il numero */
+@media (max-width:819px){
+  .s-apertura{height:170vh}
+  .s-apertura .ap-testo{inset:calc(51px + 18px) 20px auto;display:block}
+  .s-apertura .ap-titolo{top:calc(51px + 18px + 30px);transform:none;font-size:clamp(64px,23vw,150px);line-height:.86}
+  .s-apertura .ap-riga--1{padding-left:20px;transform:translateX(calc(var(--d) * -5vw))}
+  .s-apertura .ap-riga--2{padding-left:0;padding-right:20px;text-align:right;transform:translateX(calc(var(--d) * 5vw));-webkit-text-stroke-width:1.5px}
+  .s-apertura .ap-zona{max-width:none;margin-top:calc(clamp(64px,23vw,150px) * .86 * 2 + 30px)}
+  .s-apertura .ap-frase{font-size:16px;line-height:1.5;max-width:34ch}
+  .s-apertura .ap-legenda{display:grid;gap:6px;position:absolute;left:0;right:0;top:0;margin:0;padding:0;list-style:none}
+
+  /* revisione telefono: figura un po' più bassa e senza salita, così la legenda (alla fine) non copre l'elmo */
+  .s-apertura .ap-figura{height:min(55svh,128vw);bottom:-2svh;transform:translate(-50%,0) scale(calc(1 + var(--s) * .06));transform-origin:50% 100%}
+  .s-apertura .ap-bagliore{top:auto;bottom:-10svh;width:120vw;transform:translateX(-50%) scale(calc(.9 + var(--s) * .15))}
+  .s-apertura .ap-scorri{right:20px;bottom:3svh}
+  .s-apertura .ap-scorri i{height:34px}
+}
+
+/* --- meno movimento: stato finale, fermo e leggibile */
+@media (prefers-reduced-motion:reduce){
+  .s-apertura,.s-apertura[data-tocco]{height:100svh}
+  .s-apertura .ap-scena{--s:0;--d:0;--w:99;--v:1;--e:1;--c:0}
+  .s-apertura .ap-bagliore,.s-apertura .ap-riga>span,.s-apertura .ap-testo .eyebrow,.s-apertura .ap-scorri i::after{animation:none}
+  .s-apertura .ap-titolo{opacity:.7}
+}
+@media (prefers-reduced-motion:reduce) and (max-width:819px){
+  /* la frase resta, la legenda le va sotto invece che al suo posto */
+  .s-apertura .ap-legenda{position:static;margin-top:14px}
+}

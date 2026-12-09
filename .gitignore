@@ -1,0 +1,21 @@
+sorgente/node_modules
+sorgente/dist
+*.local
+.DS_Store
+*.log
+.claude
+# materiale di lavoro, non serve al sito
+modelli
+riferimenti
+per-chatgpt
+.mcp.json
+# appunti e materiale interno
+anteprime
+riferimento
+ricerca-armatura.md
+scheda-armatura.md
+sorgente/BRIEF.md
+sorgente/public/suoni
+logo-R-bianca-trasparente.png
+logo-R-riferimento.png
+logo-roccia-tech-instagram.png

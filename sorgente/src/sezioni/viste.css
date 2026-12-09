@@ -1,0 +1,170 @@
+/* «Da ogni lato»: scena ferma. Le variabili --pb, --x, --lin, --k3, --fondo arrivano da Viste.tsx; --t da useAvanza.
+   Le foto si scoprono solo con clip-path (scritto da Viste.tsx per i passaggi 1→2 e 3→4): mai deformate.
+   Due tele: .vi-piano (piano di misura, dietro) e .vi-scia (caratteri ed etichette, davanti). Niente will-change su livelli grandi. */
+
+.s-viste{
+  --pb:0; --x:0; --lin:0; --k3:0; --fondo:0;
+  position:relative; height:500vh;
+}
+.s-viste.is-corta{height:380vh}
+
+/* palco fisso: tre colonne, la figura al centro */
+.s-viste .vi-palco{
+  position:sticky; top:0; height:100svh; overflow:hidden;
+  display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); grid-template-rows:auto 1fr;
+  grid-template-areas:"testa figura fase" "parole figura fase";
+  column-gap:clamp(20px,3vw,48px);
+  padding:calc(51px + 28px) clamp(56px,5vw,88px) 36px clamp(24px,4vw,64px);
+}
+
+/* intestazione */
+.s-viste .vi-testa{grid-area:testa; position:relative; z-index:2; align-self:start}
+.s-viste .vi-testa .h2{font-size:clamp(34px,3.6vw,60px)}
+.s-viste .vi-lead{font-size:clamp(16px,1.2vw,18px); margin-top:14px; max-width:32ch}
+
+/* figura */
+.s-viste .vi-figura{
+  grid-area:figura; position:relative; z-index:1; align-self:center; justify-self:center;
+  height:min(calc(100svh - 51px - 64px), 53vw); aspect-ratio:864/1152;
+}
+.s-viste .vi-pedana{
+  position:absolute; left:14%; right:14%; bottom:-1.5%; height:6%; border-radius:50%;
+  background:radial-gradient(closest-side, rgba(0,0,0,.55), rgba(242,140,40,.07) 70%, transparent);
+}
+/* tele: più larghe della figura (la scia ha bisogno di spazio ai lati); non ricevono puntatore */
+.s-viste .vi-tela{position:absolute; left:-55%; right:-55%; top:-4%; bottom:-4%; width:210%; height:108%; pointer-events:none; 
+  /* maschera ferma: la scia e la griglia svaniscono verso i lati invece di finire contro un bordo */
+  -webkit-mask-image:linear-gradient(to right, transparent, #000 16%, #000 84%, transparent); mask-image:linear-gradient(to right, transparent, #000 16%, #000 84%, transparent)}
+.s-viste .vi-scia{z-index:2}
+.s-viste .vi-scala{position:absolute; inset:0; transform:scale(calc(1 + var(--k3) * .04))}
+.s-viste .vi-giro{position:absolute; inset:0}
+.s-viste .vi-img{position:absolute; inset:0; width:100%; height:100%; object-fit:contain}
+/* 1→2: il profilo si copre dall'alto e la schiena si scopre dall'alto (clip-path in linea da Viste.tsx) */
+.s-viste .vi-retro{opacity:var(--pb); clip-path:inset(0 0 0 calc(var(--x) * 100%))}
+/* 2→3: laser (invariato) */
+.s-viste .vi-sezione{clip-path:inset(0 calc(100% - var(--x) * 100%) 0 0); transform:scale(calc(1 + var(--k3) * .02))}
+/* 3→4: la smontata compare dentro un cerchio che parte dal petto e si allarga appena da lì, come spinta fuori */
+.s-viste .vi-esploso{clip-path:circle(0px at 50% 28.5%); transform-origin:50% 28.5%; transform:scale(calc(.93 + var(--k3) * .07))}
+
+/* linea di scansione: la pista è larga quanto la figura, la linea sta sul suo bordo sinistro */
+.s-viste .vi-pista{position:absolute; inset:0; pointer-events:none; opacity:var(--lin); transform:translateX(calc(var(--x) * 100%))}
+.s-viste .vi-pista i{
+  position:absolute; left:-1px; top:-3%; bottom:-3%; width:2px; background:var(--anima);
+  box-shadow:0 0 10px 1px var(--anima), 0 0 34px 4px rgba(242,140,40,.35);
+}
+.s-viste .vi-pista i::before{
+  content:""; position:absolute; top:0; bottom:0; right:2px; width:56px;
+  background:linear-gradient(to left, rgba(242,140,40,.22), transparent);
+}
+
+/* il nome enorme che scorre dietro la figura (solo nella fase «Aperta») */
+.s-viste .vi-fondo{position:absolute; inset:0; z-index:0; display:flex; align-items:center; justify-content:center; pointer-events:none; opacity:0; transition:opacity .6s var(--ease)}
+.s-viste.f-2 .vi-fondo{opacity:1}
+.s-viste .vi-fondo span{
+  font:400 clamp(180px,34vw,560px)/.8 var(--display); text-transform:uppercase; white-space:nowrap; letter-spacing:.02em;
+  color:rgba(245,241,236,.05); -webkit-text-stroke:1px rgba(242,140,40,.28);
+  transform:translateX(calc((.5 - var(--fondo)) * 110vw));
+}
+
+/* grande numero di fase */
+.s-viste .vi-fase{grid-area:fase; position:relative; z-index:2; align-self:end; justify-self:end; display:flex; align-items:flex-end; gap:8px}
+.s-viste .vi-cifra{display:inline-block; overflow:hidden; line-height:.84}
+.s-viste .vi-cifra b{display:block; font:400 clamp(110px,13vw,210px)/.84 var(--display); color:var(--ink); animation:vi-rullo .7s var(--ease) both}
+.s-viste .vi-di{font:500 14px/1 var(--mono); letter-spacing:.18em; color:var(--anima); padding-bottom:.6em}
+
+/* didascalia: nome e testo della vista */
+.s-viste .vi-parole{grid-area:parole; position:relative; z-index:2; align-self:end; max-width:380px}
+.s-viste .vi-nome{font:400 clamp(48px,5vw,88px)/.9 var(--display); text-transform:uppercase; letter-spacing:.01em}
+.s-viste .vi-testo{margin-top:14px; font-size:clamp(16px,1.25vw,18px); line-height:1.55; color:var(--ink2)}
+
+/* 01: lettera per lettera, poi il testo si mette a fuoco */
+.s-viste .vi-d0 .vi-nome span{display:inline-block; animation:vi-lettera .55s var(--ease) both; animation-delay:calc(var(--i) * 55ms)}
+.s-viste .vi-d0 .vi-testo{animation:vi-fuoco .8s var(--ease) .4s both}
+/* 02: il nome esce da una maschera che si apre dal centro, il testo da una tendina */
+.s-viste .vi-d1 .vi-nome span{display:inline-block; animation:vi-maschera .9s var(--ease) both}
+.s-viste .vi-d1 .vi-testo{animation:vi-tendina .9s var(--ease) .35s both}
+/* 03: il nome grande scorre dietro la figura; qui il nome è sottile, in ambra */
+.s-viste .vi-d2 .vi-nome{color:var(--anima); animation:vi-scivola .8s var(--ease) both}
+.s-viste .vi-d2 .vi-testo{animation:vi-appare .7s var(--ease) .3s both}
+/* 04: righe di terminale */
+.s-viste .vi-d3{font-family:var(--mono)}
+.s-viste .vi-d3 .vi-riga{margin:0 0 6px}
+.s-viste .vi-d3 .vi-riga span{display:inline-block; animation:vi-batti .45s steps(22,end) both; animation-delay:calc(var(--i) * .32s)}
+.s-viste .vi-d3 .vi-nome{font:500 clamp(22px,2vw,30px)/1.2 var(--mono); text-transform:uppercase; letter-spacing:.06em; color:var(--anima); margin-bottom:10px}
+.s-viste .vi-d3 .vi-testo{font:400 16px/1.5 var(--mono); margin-top:0}
+.s-viste .vi-cursore{font:400 16px/1.5 var(--mono); color:var(--ink2); display:flex; align-items:center}
+.s-viste .vi-cursore i{display:inline-block; width:.6em; height:1.1em; background:var(--anima); animation:vi-lampo 1s steps(2,start) 1.3s infinite both}
+
+/* indicatore laterale */
+.s-viste .vi-indice{position:absolute; z-index:3; right:clamp(14px,2vw,28px); top:50%; width:28px; height:min(46svh,360px); transform:translateY(-50%)}
+.s-viste .vi-binario{position:absolute; left:50%; top:0; bottom:0; width:1px; background:var(--line2)}
+.s-viste .vi-binario i{position:absolute; inset:0; background:var(--anima); transform-origin:top; transform:scaleY(var(--t,0))}
+.s-viste .vi-punto{
+  position:absolute; left:50%; top:calc(var(--p) * 100%); width:28px; height:28px; transform:translate(-50%,-50%);
+  display:grid; place-items:center; padding:0; border:0; background:none;
+}
+.s-viste .vi-punto i{width:8px; height:8px; border-radius:50%; background:var(--bg); border:1px solid var(--ink2); transition:transform .3s var(--ease), background-color .3s, border-color .3s}
+.s-viste .vi-punto[aria-current] i{background:var(--anima); border-color:var(--anima); transform:scale(1.4)}
+.s-viste .vi-punto span{
+  position:absolute; right:calc(100% + 6px); font:500 11px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; white-space:nowrap;
+  color:var(--ink2); opacity:0; transform:translateX(6px); transition:opacity .25s, transform .25s var(--ease); pointer-events:none;
+}
+.s-viste .vi-punto:hover span,.s-viste .vi-punto:focus-visible span{opacity:1; transform:none}
+.s-viste .vi-punto:hover i{border-color:var(--anima)}
+
+/* schermi medi: due colonne, testi a sinistra e figura a destra */
+@media (max-width:1099px) and (min-width:820px){
+  .s-viste .vi-palco{grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto 1fr auto; grid-template-areas:"testa figura" "fase figura" "parole figura"}
+  .s-viste .vi-figura{height:min(calc(100svh - 51px - 64px), 46vw)}
+  .s-viste .vi-fase{justify-self:start}
+  .s-viste .vi-cifra b{font-size:clamp(90px,11vw,140px)}
+}
+
+/* telefono: figura in alto (circa 55% dello schermo), testo sotto */
+@media (max-width:819px){
+  .s-viste{height:380vh}
+  .s-viste .vi-palco{
+    grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto auto 1fr;
+    grid-template-areas:"testa testa" "figura figura" "fase parole";
+    column-gap:14px; padding:calc(51px + 12px) 20px 16px;
+  }
+  .s-viste .vi-testa .h2{font-size:26px; margin-top:6px}
+  .s-viste .vi-lead{display:none}
+  .s-viste .vi-figura{height:min(55svh, calc((100vw - 40px) * 1.3333)); margin-top:6px}
+  .s-viste .vi-fase{align-self:start; justify-self:start; margin-top:14px; flex-direction:column; align-items:flex-start; gap:4px}
+  .s-viste .vi-cifra b{font-size:64px}
+  .s-viste .vi-di{font-size:12px; padding:0}
+  .s-viste .vi-parole{align-self:start; margin-top:14px; max-width:none}
+  .s-viste .vi-nome{font-size:36px}
+  .s-viste .vi-testo{font-size:16px; margin-top:8px}
+  .s-viste .vi-d3 .vi-nome{font-size:20px; margin-bottom:6px}
+  .s-viste .vi-d3 .vi-riga{margin-bottom:4px}
+  .s-viste .vi-cursore{display:none}
+  .s-viste .vi-fondo{align-items:flex-start; padding-top:30svh}
+  .s-viste .vi-fondo span{font-size:62vw}
+  .s-viste .vi-indice{right:4px; top:calc(51px + 12px + 40px + 27svh); height:34svh}
+  .s-viste .vi-punto{width:40px; height:40px}
+  .s-viste .vi-punto span{display:none}
+  .s-viste .vi-pista i{box-shadow:0 0 8px 1px var(--anima)}
+  .s-viste .vi-tela{left:-30%; right:-30%; width:160%}
+}
+
+/* meno movimento: le quattro viste ferme, una accanto all'altra */
+.s-viste.is-ferma{height:auto}
+.s-viste .vi-griglia{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(16px,2.4vw,32px); margin-top:clamp(32px,5vw,56px)}
+.s-viste .vi-griglia img{width:100%; height:auto}
+.s-viste .vi-griglia .vi-num{display:block; margin-top:12px; font:500 12px/1 var(--mono); letter-spacing:.18em; color:var(--anima)}
+.s-viste .vi-griglia .vi-nome{font-size:clamp(32px,3vw,44px); margin-top:8px}
+.s-viste .vi-griglia .vi-testo{font-size:16px; margin-top:8px}
+@media (max-width:1000px){.s-viste .vi-griglia{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.s-viste .vi-griglia{grid-template-columns:1fr}}
+
+@keyframes vi-rullo{from{transform:translateY(100%)}to{transform:none}}
+@keyframes vi-lettera{from{opacity:0; transform:translateY(.45em) rotate(6deg)}to{opacity:1; transform:none}}
+@keyframes vi-fuoco{from{opacity:0; filter:blur(8px)}to{opacity:1; filter:blur(0)}}
+@keyframes vi-maschera{from{clip-path:inset(0 50% 0 50%); transform:scaleX(1.18)}to{clip-path:inset(0 0 0 0); transform:none}}
+@keyframes vi-tendina{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes vi-scivola{from{opacity:0; transform:translateX(-36px)}to{opacity:1; transform:none}}
+@keyframes vi-appare{from{opacity:0}to{opacity:1}}
+@keyframes vi-batti{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes vi-lampo{to{visibility:hidden}}

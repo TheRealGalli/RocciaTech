@@ -1,0 +1,165 @@
+/* Gambe: carrellata dall'alto verso il basso. Variabili scritte da Gambe.tsx:
+   --fy camera (punto dell'immagine tenuto all'altezza --A), --asta riempimento, --r1..3 anelli, --q1..3 loro luce,
+   --e1..3 / --o1..3 entrata e uscita delle etichette, --intro, --sc (frase che attraversa), --suolo, --fin.
+   --L è l'altezza della gamba, --A l'altezza dello schermo dove sta la camera. */
+.s-gambe{
+  --L:190svh; --A:45svh;
+  --fy:.12; --asta:0; --intro:1; --sc:0; --suolo:0; --fin:0;
+  --r1:0; --r2:0; --r3:0; --q1:0; --q2:0; --q3:0;
+  --e1:0; --e2:0; --e3:0; --o1:1; --o2:1; --o3:1;
+  --terra:calc(var(--A) + .095 * var(--L));   /* dove si posa la suola a fine corsa (suola al 95,5% dell'immagine) */
+  position:relative; height:340vh; background:var(--bg);
+}
+.s-gambe .gb-scena{position:sticky; top:0; height:100svh; overflow:hidden; isolation:isolate}
+
+/* la gamba */
+.s-gambe .gb-gamba{
+  position:absolute; left:50%; top:0; z-index:1;
+  height:var(--L); aspect-ratio:864/1152;
+  transform:translate3d(-50%, calc(var(--A) - var(--fy) * var(--L)), 0);
+  will-change:transform;
+}
+.s-gambe .gb-gamba img{width:100%; height:100%; object-fit:contain; user-select:none; pointer-events:none}
+
+/* anelli: si stringono attorno al motore (scala da largo a giusto) e girano con lo scorrimento */
+.s-gambe .gb-anello{position:absolute; aspect-ratio:1; translate:-50% -50%; pointer-events:none}
+.s-gambe .gb-anello svg{
+  display:block; width:100%; height:100%; overflow:visible;
+  fill:none; stroke:var(--anima);
+  filter:drop-shadow(0 0 6px color-mix(in srgb,var(--anima) 55%,transparent));
+}
+.s-gambe .gb-tacche{stroke-width:.9; stroke-dasharray:1.2 4.2; opacity:.75}
+.s-gambe .gb-giro{stroke-width:1.6; stroke-dasharray:62 7 18 7 120 7; stroke-linecap:round}
+.s-gambe .gb-punto{fill:var(--anima); stroke:none}
+.s-gambe .gb-a1 svg{opacity:var(--q1); transform:scale(calc(1.9 - .9 * var(--r1))) rotate(calc(var(--t,0) * 900deg - 140deg * (1 - var(--r1))))}
+.s-gambe .gb-a2 svg{opacity:var(--q2); transform:scale(calc(1.9 - .9 * var(--r2))) rotate(calc(var(--t,0) * -900deg + 140deg * (1 - var(--r2))))}
+.s-gambe .gb-a3 svg{opacity:var(--q3); transform:scale(calc(1.9 - .9 * var(--r3))) rotate(calc(var(--t,0) * 900deg - 140deg * (1 - var(--r3))))}
+
+/* asta portante: linea sottile a lato, si riempie in ambra scendendo, finisce a terra */
+.s-gambe .gb-asta{
+  position:absolute; z-index:3; right:var(--pad); top:calc(51px + 5svh);
+  width:1px; height:calc(var(--terra) - 51px - 5svh);
+  background:var(--line2);
+}
+.s-gambe .gb-asta i{
+  position:absolute; inset:0; background:var(--anima);
+  transform:scaleY(var(--asta)); transform-origin:top;
+  box-shadow:0 0 8px color-mix(in srgb,var(--anima) 60%,transparent);
+}
+.s-gambe .gb-asta span{
+  position:absolute; top:0; right:12px; writing-mode:vertical-rl;
+  font:500 11px/1 var(--mono); letter-spacing:.24em; text-transform:uppercase; color:var(--mute); white-space:nowrap;
+}
+.s-gambe .gb-suolo{position:absolute; z-index:3; left:0; right:var(--pad); top:var(--terra); height:0}
+.s-gambe .gb-suolo i{
+  position:absolute; left:0; right:0; top:0; height:1px; background:var(--anima);
+  transform:scaleX(var(--suolo)); transform-origin:right;
+}
+/* tratteggio del terreno, sotto la riga */
+.s-gambe .gb-suolo i::after{
+  content:""; position:absolute; left:0; right:0; top:1px; height:14px;
+  background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--anima) 38%,transparent) 0 1px,transparent 1px 9px);
+}
+.s-gambe .gb-suolo span{
+  position:absolute; right:14px; bottom:10px;
+  font:500 11.5px/1 var(--mono); letter-spacing:.2em; text-transform:uppercase; color:var(--anima); white-space:nowrap;
+  opacity:var(--suolo);
+}
+
+/* apertura */
+.s-gambe .gb-intro{
+  position:absolute; z-index:4; left:var(--pad); top:calc(51px + 4svh); max-width:min(46ch,40vw);
+  opacity:var(--intro); transform:translate3d(0, calc((1 - var(--intro)) * -40px), 0);
+}
+
+/* etichette dei giunti, tre entrate diverse */
+.s-gambe .gb-et{position:absolute; z-index:4; pointer-events:none}
+.s-gambe .gb-nome{font:400 clamp(90px,15vw,240px)/.82 var(--display); text-transform:uppercase; color:var(--ink)}
+.s-gambe .gb-nota{margin-top:14px; font:500 12px/1.4 var(--mono); letter-spacing:.22em; text-transform:uppercase; color:var(--anima)}
+
+/* ANCA: grande a sinistra, scende dall'alto dentro una maschera */
+.s-gambe .gb-anca{left:var(--pad); top:22svh; opacity:var(--o1)}
+.s-gambe .gb-anca .gb-nome{
+  clip-path:inset(-10% 0 calc((1 - var(--e1)) * 100%) 0); opacity:min(1, calc(var(--e1) * 14));   /* invisibile finché non parte: prima se ne vedeva una striscia */
+  transform:translate3d(0, calc((1 - var(--e1)) * -.35em), 0);   /* revisione: corsa dimezzata, a 800×600 la parola finiva sotto la barra */
+}
+.s-gambe .gb-anca .gb-nota{opacity:var(--e1)}
+
+/* GINOCCHIO: a destra, prima una fessura orizzontale ambra, poi la maschera si apre in altezza */
+.s-gambe .gb-ginocchio{right:calc(var(--pad) + 44px); top:36svh; text-align:right; opacity:var(--o2)}
+.s-gambe .gb-ginocchio .gb-nome{font-size:clamp(48px,7vw,124px)}
+.s-gambe .gb-maschera{clip-path:inset(calc((1 - var(--e2)) * 50%) 0 calc((1 - var(--e2)) * 50%) 0)}
+.s-gambe .gb-fessura{
+  position:absolute; left:0; right:0; top:50%; height:1px; background:var(--anima);
+  transform:scaleX(min(1, calc(var(--e2) * 3))); transform-origin:right;
+  opacity:calc(1 - var(--e2) * .85);
+}
+
+/* CAVIGLIA: in mono, una lettera alla volta, con cursore */
+.s-gambe .gb-caviglia{left:var(--pad); top:60svh; opacity:var(--o3)}
+.s-gambe .gb-caviglia .gb-nome{font:500 clamp(30px,3.6vw,54px)/1 var(--mono); letter-spacing:.32em; color:var(--ink)}
+.s-gambe .gb-caviglia span{opacity:clamp(0, calc(var(--e3) * 9 - var(--i)), 1)}
+.s-gambe .gb-caviglia b{font-weight:500; color:var(--anima); opacity:min(1, calc(var(--e3) * 8))}
+.s-gambe .gb-caviglia .gb-nota{opacity:clamp(0, calc(var(--e3) * 4 - 3), 1)}
+
+/* frase che attraversa lo schermo a metà corsa */
+.s-gambe .gb-scale{
+  position:absolute; z-index:5; left:0; top:64svh; white-space:nowrap; pointer-events:none;
+  font:400 clamp(56px,9vw,150px)/1 var(--display); text-transform:uppercase; color:var(--ink);
+  text-shadow:0 2px 30px rgba(6,5,5,.85);
+  transform:translate3d(calc((1 - var(--sc)) * 100vw - var(--sc) * 100%), 0, 0);
+  opacity:min(1, calc(var(--sc) * 40), calc((1 - var(--sc)) * 40));
+}
+
+/* finale, sotto la riga di terreno */
+.s-gambe .gb-finale{
+  position:absolute; z-index:5; left:var(--pad); top:calc(var(--terra) + 4svh);
+  font:400 clamp(52px,7.5vw,128px)/.92 var(--display); text-transform:uppercase; color:var(--ink);
+  opacity:var(--fin); transform:translate3d(0, calc((1 - var(--fin)) * 40px), 0);
+}
+.s-gambe .gb-ambra{color:var(--anima)}
+
+/* telefono: gamba al centro, etichette in alto sopra l'immagine con un fondo scuro leggero */
+@media (max-width:819px){
+  .s-gambe{--L:150svh; --A:52svh; height:290vh}
+  .s-gambe .gb-intro{max-width:none; right:var(--pad)}
+  .s-gambe .gb-intro .h2{font-size:clamp(36px,11vw,56px)}
+  .s-gambe .gb-asta{right:12px}
+  .s-gambe .gb-asta span{display:none}
+  .s-gambe .gb-suolo{right:12px}
+  .s-gambe .gb-et{
+    left:var(--pad); right:auto; top:calc(51px + 3svh);
+    padding:12px 16px 14px; text-align:left;
+    background:rgba(6,5,5,.62); border-left:2px solid var(--anima);
+  }
+  .s-gambe .gb-nome{font-size:min(22vw,120px)}
+  .s-gambe .gb-ginocchio .gb-nome{font-size:min(14vw,80px)}
+  .s-gambe .gb-caviglia .gb-nome{font-size:min(7.4vw,40px); letter-spacing:.24em}
+  .s-gambe .gb-fessura{left:16px; right:16px}
+  /* revisione telefono: il riquadro scuro compare con la sua etichetta (prima restava vuoto sopra la gamba e sopra il titolo) */
+  .s-gambe .gb-anca{opacity:calc(var(--o1) * min(1, calc(var(--e1) * 3)))}
+  .s-gambe .gb-ginocchio{opacity:calc(var(--o2) * min(1, calc(var(--e2) * 3)))}
+  .s-gambe .gb-caviglia{opacity:calc(var(--o3) * min(1, calc(var(--e3) * 3)))}
+  .s-gambe .gb-nota{font-size:12px; margin-top:10px}
+  .s-gambe .gb-scale{top:30svh; font-size:16vw}
+  .s-gambe .gb-finale{font-size:min(13vw,72px)}
+}
+
+/* meno movimento: gamba intera, anelli chiusi, etichette ferme, testo sotto */
+.s-gambe.gb-fermo{
+  --L:92svh; --A:50svh; --fy:.5; --asta:1; --suolo:0; --intro:0; --sc:0; --fin:0;
+  --r1:1; --r2:1; --r3:1; --q1:1; --q2:1; --q3:1; --e1:1; --e2:1; --e3:1;
+  height:auto;
+}
+.s-gambe.gb-fermo .gb-scena{position:relative}
+.s-gambe.gb-fermo .gb-intro,
+.s-gambe.gb-fermo .gb-scale,
+.s-gambe.gb-fermo .gb-finale,
+.s-gambe.gb-fermo .gb-suolo{display:none}
+.s-gambe.gb-fermo .gb-asta{height:calc(var(--A) + .455 * var(--L) - 51px - 5svh)}
+.s-gambe.gb-fermo .gb-anca .gb-nome{font-size:clamp(64px,9vw,150px)}
+.s-gambe.gb-fermo .gb-gamba{will-change:auto}
+.s-gambe .gb-statico ul{display:flex; flex-wrap:wrap; gap:6px 22px}
+@media (max-width:819px){
+  .s-gambe.gb-fermo .gb-et{display:none}
+}

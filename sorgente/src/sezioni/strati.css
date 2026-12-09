@@ -1,0 +1,173 @@
+/* Strati: tuta e placche in grafene.
+   Variabili scritte da Strati.tsx sulla sezione (0..1 tranne --sy):
+   --t scorrimento, --tu uscita testo tuta, --z spostamento di lato, --sy linea di scansione (in % del palco, da -4 a 104),
+   --fi entra «Sembra ferro.», --fb barra, --gr «È grafene.», --zz zoom sul petto, --ln linea ambra sulla sede.
+   Geometria del palco (cambia su telefono): --ph altezza, --pt cima, --dx spostamento di lato, --dy discesa del petto
+   nello zoom, --zs quanto stringe lo zoom. --sb è la semi-fascia (in %) in cui le due foto sfumano sotto i caratteri. */
+
+.s-strati{
+  --t:0; --tu:0; --z:0; --sy:-4; --fi:0; --fb:0; --gr:0; --zz:0; --ln:0; --sb:6;
+  --ph:88svh; --pt:8svh; --dx:-18vw; --dy:19svh; --zs:1.3;
+  position:relative; height:360vh; background:var(--bg); color:var(--ink);
+}
+.s-strati .st-scena{position:sticky; top:0; height:100svh; overflow:hidden; isolation:isolate}
+
+/* ── trama esagonale: scorre piano e si tende con lo scorrimento e con lo zoom ── */
+.s-strati .st-trama{
+  position:absolute; inset:-25% -15%; z-index:0; pointer-events:none;
+  opacity:calc(.13 + var(--zz) * .07);
+  transform:translate3d(0, calc(var(--t) * -9%), 0)
+            scale(calc(1 + var(--t) * .12 + var(--zz) * .22), calc(1 - var(--zz) * .05));
+  -webkit-mask-image:radial-gradient(ellipse 60% 55% at 50% 50%, #000 30%, transparent 78%);
+  mask-image:radial-gradient(ellipse 60% 55% at 50% 50%, #000 30%, transparent 78%);
+  /* niente will-change: il livello è più grande dello schermo */
+}
+.s-strati .st-trama svg{display:block}
+
+/* ── GRAFENE: pieno ambra tenue dietro la figura, solo contorno davanti: la parola la attraversa ── */
+.s-strati .st-parola{position:absolute; left:0; right:0; top:34%; pointer-events:none; text-align:center; white-space:nowrap}
+.s-strati .st-parola span{
+  display:inline-block; font:400 min(24vw, 44svh)/.8 var(--display); text-transform:uppercase; letter-spacing:.01em;
+  transform:translate3d(calc(7vw - var(--t) * 22vw), -50%, 0);
+}
+.s-strati .st-dietro{z-index:1; color:var(--anima); opacity:calc(.2 * (1 - var(--z)))}
+.s-strati .st-davanti{z-index:3; color:transparent; -webkit-text-stroke:1px rgba(245,241,236,.55); opacity:calc(1 - var(--z) * 1.6)}
+
+/* ── palco: tuta, armatura e tela nello stesso riferimento, così spostamento e zoom le portano insieme ──
+   Il punto di origine (46% 28%) è il centro della sede esagonale di `fronte`, già allineata alla tuta. */
+.s-strati .st-palco{
+  position:absolute; z-index:2; top:var(--pt); left:50%; height:var(--ph); aspect-ratio:864/1152;
+  margin-left:calc(var(--ph) * -.375);
+  transform-origin:46% 28%;
+  transform:translate3d(calc(var(--z) * var(--dx)), calc(var(--zz) * var(--dy)), 0) scale(calc(1 + var(--zz) * var(--zs)));
+  will-change:transform;   /* il palco è più piccolo dello schermo */
+}
+
+/* Scansione: due maschere a sfumatura lunga, mai un taglio netto.
+   La tuta è trasparente sopra la linea e torna piena una semi-fascia sotto;
+   l'armatura è piena fino a una semi-fascia sopra la linea e sparisce appena prima. In mezzo lavorano i caratteri. */
+.s-strati .st-tuta-img{
+  position:absolute; inset:0; width:100%; height:100%; object-fit:contain;
+  -webkit-mask-image:linear-gradient(180deg, transparent calc((var(--sy) + var(--sb) * .15) * 1%), #000 calc((var(--sy) + var(--sb)) * 1%));
+  mask-image:linear-gradient(180deg, transparent calc((var(--sy) + var(--sb) * .15) * 1%), #000 calc((var(--sy) + var(--sb)) * 1%));
+}
+.s-strati .st-sopra{
+  position:absolute; inset:0;
+  -webkit-mask-image:linear-gradient(180deg, #000 calc((var(--sy) - var(--sb)) * 1%), transparent calc((var(--sy) - var(--sb) * .15) * 1%));
+  mask-image:linear-gradient(180deg, #000 calc((var(--sy) - var(--sb)) * 1%), transparent calc((var(--sy) - var(--sb) * .15) * 1%));
+}
+/* `fronte` rimpicciolita di 0,963 attorno ai piedi (448, 1121 su 864×1152) e alzata di 21 px: piedi e spalle sulla tuta */
+.s-strati .st-arm{
+  position:absolute; inset:0;
+  transform-origin:51.85% 97.31%;
+  transform:translate3d(0, -1.823%, 0) scale(.963);
+}
+.s-strati .st-arm img{width:100%; height:100%; object-fit:contain}
+.s-strati .st-tela{position:absolute; inset:0; width:100%; height:100%; pointer-events:none}
+
+.s-strati .st-linea{position:absolute; inset:0; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 0 6px rgba(242,140,40,.85))}
+.s-strati .st-linea polygon{
+  fill:none; stroke:var(--anima); stroke-width:2.5; vector-effect:non-scaling-stroke; stroke-linejoin:round;
+  stroke-dasharray:1; stroke-dashoffset:calc(1 - var(--ln)); opacity:calc(var(--ln) * 20);
+}
+
+/* velo a destra, sale mentre la figura si sposta: tiene leggibili i testi sopra il mantello e, nello zoom, sopra il braccio */
+.s-strati .st-ombra{position:absolute; inset:0; z-index:3; pointer-events:none; opacity:var(--z);
+  background:linear-gradient(90deg, transparent 40%, rgba(6,5,5,.75) 62%)}
+
+/* ── testi ── */
+.s-strati .st-testo{position:absolute; z-index:4}
+.s-strati .st-riga{display:block; overflow:hidden; padding-bottom:.08em}
+.s-strati .st-riga>span{
+  /* ogni riga sale da sotto la sua maschera, una dopo l'altra */
+  --p:clamp(0, (var(--t) - .02 - var(--i) * .024) * 20, 1);
+  display:block; transform:translate3d(0, calc((1 - var(--p)) * 110%), 0);
+}
+
+/* Tempo 1: testo della tuta, in basso a sinistra */
+.s-strati .st-tuta{
+  left:var(--pad); bottom:9svh; width:min(32vw, 430px);
+  opacity:calc(1 - var(--tu)); transform:translate3d(0, calc(var(--tu) * -5svh), 0);
+}
+.s-strati .st-titolo{font:400 clamp(40px, 4.6vw, 72px)/.92 var(--display); text-transform:uppercase; letter-spacing:.01em; margin-top:16px}
+.s-strati .st-righe{margin-top:18px; font-size:clamp(17px, 1.35vw, 19px); line-height:1.45; color:var(--ink2)}
+.s-strati .st-etichette{margin-top:18px; font:500 12px/1.5 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--anima)}
+.s-strati .st-etichette li+li{margin-top:4px}
+
+/* Tempo 2 e 3: testo delle placche, a destra */
+.s-strati .st-placche{left:55vw; right:var(--pad); top:50%; transform:translateY(-50%)}
+.s-strati .st-entra{opacity:var(--fi)}
+.s-strati .st-gran{display:flex; flex-direction:column; margin-top:18px; font:400 clamp(56px, 7.6vw, 132px)/.88 var(--display); text-transform:uppercase; letter-spacing:.005em}
+.s-strati .st-ferro{
+  position:relative; align-self:flex-start; color:var(--ink);
+  clip-path:inset(-10% calc((1 - var(--fi)) * 100%) -10% 0);
+  opacity:calc(1 - var(--fb) * .72);
+}
+.s-strati .st-ferro::after{
+  content:""; position:absolute; left:-2%; right:-2%; top:47%; height:.07em; background:var(--ink);
+  transform:scaleX(var(--fb)); transform-origin:left center;
+}
+.s-strati .st-graf{
+  color:var(--anima); text-shadow:0 0 .35em rgba(242,140,40,.45);
+  opacity:var(--gr); clip-path:inset(calc((1 - var(--gr)) * 125% - 25%) 0 -20% 0); margin-top:.14em;
+  transform:translate3d(0, calc((1 - var(--gr)) * .12em), 0);
+}
+.s-strati .st-nota{margin-top:22px; max-width:42ch; font-size:clamp(17px, 1.3vw, 19px); line-height:1.5; color:var(--ink2); opacity:var(--gr)}
+
+/* tre qualità in fila: si accendono una alla volta */
+.s-strati .st-qualita{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; margin-top:28px; list-style:none; padding:0; opacity:calc(var(--gr) * .6 + .4 * clamp(0, (var(--t) - .74) * 30, 1))}
+.s-strati .st-qualita li{
+  --q:clamp(0, (var(--t) - .77 - var(--i) * .06) * 18, 1);
+  position:relative; padding-top:12px; border-top:1px solid var(--line2);
+}
+.s-strati .st-qualita li::before{
+  content:""; position:absolute; left:0; right:0; top:-1px; height:2px; background:var(--anima);
+  box-shadow:0 0 12px rgba(242,140,40,.7); transform:scaleX(var(--q)); transform-origin:left center;
+}
+.s-strati .st-qualita b{display:block; font:500 11.5px/1 var(--mono); letter-spacing:.18em; color:var(--anima); opacity:calc(.35 + var(--q) * .65)}
+.s-strati .st-qualita span{display:block; margin-top:8px; font:400 clamp(20px, 1.9vw, 30px)/1.02 var(--display); text-transform:uppercase; letter-spacing:.02em; opacity:calc(.22 + var(--q) * .78)}
+.s-strati .st-sede{opacity:clamp(0, (var(--t) - .93) * 25, 1)}
+
+/* schermi larghi ma bassi o quasi quadrati: lo zoom stringe meno e la figura va più a sinistra */
+@media (min-width:820px) and (max-aspect-ratio:4/3){
+  .s-strati{--zs:.85; --dx:-22vw}
+  .s-strati .st-placche{left:52vw}
+}
+
+/* ── telefono: stessa storia in verticale, scena più corta ── */
+@media (max-width:819px){
+  .s-strati{--ph:50svh; --pt:calc(51px + 3svh); --dx:0px; --dy:5svh; --zs:1.15; height:260vh}
+  .s-strati .st-parola{top:28%}
+  .s-strati .st-parola span{font-size:31vw}
+  /* qui la figura non si sposta: il velo in basso sale solo con lo zoom, così la scansione arriva visibile fino ai piedi */
+  .s-strati .st-ombra{opacity:var(--zz); background:linear-gradient(180deg, transparent 44%, rgba(6,5,5,.85) 56%)}
+  .s-strati .st-tuta{left:var(--pad); right:var(--pad); width:auto; bottom:4svh}
+  .s-strati .st-titolo{font-size:clamp(36px, 10vw, 48px)}
+  .s-strati .st-righe{margin-top:12px; font-size:16px}
+  .s-strati .st-etichette{margin-top:12px; font-size:11px}
+  /* revisione telefono: alzato di 48px perché la terza qualità finiva sotto il tasto del suono */
+  .s-strati .st-placche{left:var(--pad); right:var(--pad); top:auto; bottom:calc(4svh + 48px); transform:none}
+  .s-strati .st-gran{margin-top:12px; font-size:clamp(44px, 13.5vw, 66px)}
+  .s-strati .st-nota{margin-top:12px; font-size:16px}
+  .s-strati .st-qualita{gap:10px; margin-top:16px}
+  .s-strati .st-qualita span{font-size:clamp(17px, 5vw, 22px)}
+  .s-strati .st-sede{display:none}
+}
+@media (max-width:819px) and (max-height:700px){
+  .s-strati .st-nota{display:none}
+}
+
+/* ── meno movimento: due righe ferme, tutto acceso ── */
+.s-strati.is-fermo{height:auto; overflow:hidden; padding:clamp(64px, 10vw, 120px) var(--pad); --t:1; --gr:1; --fi:1; --fb:1; --ln:1}
+.s-strati.is-fermo .st-trama{opacity:.12; transform:none}
+.s-strati.is-fermo .st-fermo-riga{position:relative; z-index:1; display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:clamp(24px, 5vw, 72px); align-items:center; max-width:1180px; margin:0 auto}
+.s-strati.is-fermo .st-fermo-riga+.st-fermo-riga{margin-top:clamp(48px, 8vw, 110px)}
+.s-strati.is-fermo .st-fermo-riga img{width:100%; max-height:80svh; object-fit:contain}
+.s-strati.is-fermo .st-riga>span{transform:none}
+.s-strati.is-fermo .st-qualita{opacity:1}
+.s-strati.is-fermo .st-qualita li{--q:1}
+.s-strati.is-fermo .st-sede{opacity:1}
+@media (max-width:819px){
+  .s-strati.is-fermo .st-fermo-riga{grid-template-columns:1fr}
+  .s-strati.is-fermo .st-fermo-riga img{max-height:60svh}
+}

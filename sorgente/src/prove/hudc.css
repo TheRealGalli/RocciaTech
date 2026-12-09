@@ -1,0 +1,334 @@
+/* Dentro l'elmo · variante C: la ripresa delle telecamere dell'elmo, con sopra l'interfaccia.
+   Variabili scritte da HudC.tsx sul nodo .p-hudc-schermo (0..1): --chiudi --palp --giunta --intro --dg --dgp --on --riga --hud
+   --espo --sfoca --agg --sch --lab --q --taglio --punta --rum; dalla sequenza dello sparo: --al --lin --anti.
+   Attributi: data-fase, data-vera, data-stretta (elmo|palmo), data-ok-<foto>, data-fonte (sx|dx, chi spara),
+   data-scarto (sx|dx, dove va l'unità), data-spinta, data-colpito (a|b).
+
+   Griglia a zone fisse (schermo largo). Ogni elemento sta in una zona sola:
+   fascia alta  = stato (sx) · bussola (centro) · ottica (dx)
+   colonna sx   = registro che si accumula            (larga --col, da --corpo in giù)
+   margini      = etichette dei giunti con il filo     (dentro il palco, fuori dalla sagoma; solo nell'aggancio)
+   centro       = figura / foto ravvicinata / linea di mira / mirino
+   colonna dx   = la scheda del momento (dissolvenza incrociata)
+   fascia bassa = pannelli fissi (sx, dx) e, al centro, l'invito a un altro colpo
+   Colori: rosso visiera per la grafica, ambra per esiti e valori che contano, bianco caldo per il testo. */
+
+.p-hudc{position:relative;height:700vh;background:#000;--r:#ff3b2f;--r2:rgba(255,59,47,.38);--r3:rgba(255,59,47,.14);--a:var(--anima);--w:#f6ebdf;--w2:rgba(246,235,223,.6)}
+.p-hudc .p-hudc-schermo{
+  position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:#000;isolation:isolate;
+  --chiudi:0;--palp:1;--giunta:0;--intro:1;--dg:0;--dgp:0;--on:1;--riga:0;--hud:0;--espo:0;--sfoca:0;--agg:0;--sch:0;--lab:0;--q:0;--taglio:0;--punta:0;--al:0;--lin:0;--anti:0;--rum:.15;
+  /* la griglia */
+  --col:clamp(220px,19vw,380px);
+  --gap:clamp(16px,2.4vw,48px);
+  --alto:calc(51px + 16px);
+  --corpo:calc(51px + 16px + 76px);
+  --basso:max(3.5vh,24px);
+  --cw:calc(100vw - 2 * (var(--pad) + var(--col) + var(--gap)));
+  --h:min(calc(100svh - 150px),calc(var(--cw) * 1.45),150vw);
+  --ptop:calc(51px + (100svh - 51px - var(--h)) / 2);
+}
+@media (max-width:1199px){.p-hudc .p-hudc-schermo{--col:clamp(200px,22vw,260px)}}
+
+/* testo battuto: il testo intero, invisibile, fissa la scatola; quello battuto gli sta sopra nella stessa cella */
+.p-hudc .p-hudc-bt{display:grid}
+.p-hudc .p-hudc-bt>span{grid-area:1/1;min-width:0}
+.p-hudc .p-hudc-bt>.fantasma{visibility:hidden}
+
+/* ── la ripresa ─────────────────────────────────────────────────────────── */
+.p-hudc .p-hudc-vetro{position:absolute;inset:0;z-index:1;clip-path:inset(calc(50% - var(--on) * 50%) 0 calc(50% - var(--on) * 50%) 0)}
+.p-hudc .p-hudc-mondo{position:absolute;inset:0}
+.p-hudc .p-hudc-scarto{position:absolute;inset:0}
+/* lo scarto (solo la figura) lo muove il codice: livello proprio solo nella fase che lo usa (grande quanto lo schermo, non di più) */
+.p-hudc .p-hudc-schermo[data-fase=minaccia] .p-hudc-scarto{will-change:transform}
+.p-hudc .p-hudc-sfondo{position:absolute;inset:-12vw;background:radial-gradient(40% 50% at 50% 48%,#2c0a07 0,#140403 48%,#050101 100%)}
+.p-hudc .p-hudc-schermo[data-vera] .p-hudc-sfondo{background:radial-gradient(40% 50% at 50% 48%,#1d1a19 0,#0b0909 55%,#060505 100%)}
+
+/* il palco: la foto intera e ciò che le sta appiccicato (giunti, fili, riquadri); zoom e inquadratura li scrive il codice */
+.p-hudc .p-hudc-palco{position:absolute;height:var(--h);width:calc(var(--h) * .75);left:calc(50% - var(--h) * .375);top:var(--ptop);transform-origin:0 0;will-change:transform}
+.p-hudc .p-hudc-palco>img{position:absolute;inset:0;width:100%;height:100%;max-width:none;user-select:none;-webkit-user-drag:none}
+.p-hudc .p-hudc-foto{transform:scale(calc(1 + var(--sfoca) * .05))}
+.p-hudc .p-hudc-vera{opacity:0}
+.p-hudc .p-hudc-schermo[data-vera] .p-hudc-vera{opacity:1}
+.p-hudc .p-hudc-schermo[data-vera][data-fase=fuori] .p-hudc-vera{opacity:.42}
+.p-hudc .p-hudc-schermo[data-vera] .p-hudc-foto{opacity:0}
+/* riserva finché il canvas non ha virato la foto: filtro fisso, non animato */
+.p-hudc .is-grezza{filter:grayscale(1) contrast(1.5) brightness(1.45) sepia(1) saturate(6) hue-rotate(-32deg)}
+.p-hudc .p-hudc-schermo[data-stretta=elmo][data-ok-elmo-fronte] .p-hudc-palco,
+.p-hudc .p-hudc-schermo[data-stretta=palmo][data-ok-propulsore] .p-hudc-palco{opacity:0}
+/* esposizione: un velo chiaro che si ritira (al posto di un filtro animato sull'intera ripresa) */
+.p-hudc .p-hudc-espo{position:absolute;inset:0;background:#ffe2cf;opacity:calc(var(--espo) * .5);pointer-events:none}
+
+.p-hudc .p-hudc-suolo{position:absolute;left:-90%;width:280%;top:86%;height:46%;transform:perspective(520px) rotateX(74deg);transform-origin:50% 0;
+  background:repeating-linear-gradient(90deg,var(--r3) 0 1px,transparent 1px 5%),repeating-linear-gradient(0deg,var(--r3) 0 1px,transparent 1px 14%);
+  -webkit-mask-image:radial-gradient(50% 70% at 50% 0,#000 30%,transparent 100%);mask-image:radial-gradient(50% 70% at 50% 0,#000 30%,transparent 100%)}
+.p-hudc .p-hudc-suolo::after{content:"";position:absolute;left:44%;width:12%;top:0;height:14%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.8),transparent)}
+.p-hudc .p-hudc-schermo[data-vera] .p-hudc-suolo{opacity:0}
+
+/* lo scheletro: solo nell'aggancio; nella sede del petto resta l'esagono */
+.p-hudc .p-hudc-ossa{position:absolute;inset:0;width:100%;height:100%;overflow:visible;opacity:0;pointer-events:none}
+.p-hudc .p-hudc-ossa path{fill:none;stroke:var(--r);stroke-width:2;stroke-linecap:round;stroke-dasharray:1 1;stroke-dashoffset:calc(1 - clamp(0,(var(--sch) - var(--d)) / .45,1))}
+.p-hudc .p-hudc-ossa circle{fill:rgba(6,2,2,.6);stroke:var(--r);stroke-width:2;opacity:clamp(0,(var(--sch) - var(--d)) * 6,1)}
+.p-hudc .p-hudc-esagono{fill:none;stroke:var(--a);stroke-width:1.4;opacity:0}
+.p-hudc .p-hudc-schermo:is([data-fase=aggancio],[data-fase=petto]) .p-hudc-ossa{opacity:1}
+.p-hudc .p-hudc-schermo[data-fase=petto] .p-hudc-ossa :is(path,circle){opacity:0}
+.p-hudc .p-hudc-schermo[data-fase=petto] .p-hudc-esagono{opacity:clamp(0,(var(--q) - .2) * 8,1)}
+
+/* etichette dei giunti: due colonne fuori dalla sagoma, ognuna unita al suo punto da un filo sottile */
+.p-hudc .p-hudc-fili{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;opacity:var(--lab)}
+.p-hudc .p-hudc-fili polyline{fill:none;stroke:var(--r);stroke-width:1;vector-effect:non-scaling-stroke;opacity:.85}
+.p-hudc .p-hudc-fili circle{fill:var(--r)}
+.p-hudc .p-hudc-giunto{position:absolute;transform:translateY(-50%);padding:0 2px;font:500 10.5px/16px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--w);white-space:nowrap;opacity:var(--lab);pointer-events:none}
+.p-hudc .p-hudc-giunto.sx{text-align:right}
+
+/* aggancio: quattro angoli che si stringono attorno all'unità */
+.p-hudc .p-hudc-aggancio{position:absolute;left:21.5%;top:3%;width:65%;height:93.5%;opacity:0;transform:scale(calc(1.2 - .2 * var(--agg)));pointer-events:none}
+.p-hudc .p-hudc-schermo[data-fase=aggancio] .p-hudc-aggancio{opacity:var(--agg)}
+.p-hudc .p-hudc-aggancio i{position:absolute;width:22px;height:22px;border:0 solid var(--r)}
+.p-hudc .p-hudc-aggancio i:nth-child(1){left:0;top:0;border-width:2px 0 0 2px}
+.p-hudc .p-hudc-aggancio i:nth-child(2){right:0;top:0;border-width:2px 2px 0 0}
+.p-hudc .p-hudc-aggancio i:nth-child(3){left:0;bottom:0;border-width:0 0 2px 2px}
+.p-hudc .p-hudc-aggancio i:nth-child(4){right:0;bottom:0;border-width:0 2px 2px 0}
+
+/* dove sta per guardare lo sguardo */
+.p-hudc .p-hudc-punta{position:absolute;width:15%;height:11%;transform:translate(-50%,-50%);opacity:0;pointer-events:none}
+.p-hudc .p-hudc-punta i{position:absolute;width:8px;height:8px;border:0 solid var(--r)}
+.p-hudc .p-hudc-punta i:nth-child(1){left:0;top:0;border-width:1.5px 0 0 1.5px}
+.p-hudc .p-hudc-punta i:nth-child(2){right:0;top:0;border-width:1.5px 1.5px 0 0}
+.p-hudc .p-hudc-punta i:nth-child(3){left:0;bottom:0;border-width:0 0 1.5px 1.5px}
+.p-hudc .p-hudc-punta i:nth-child(4){right:0;bottom:0;border-width:0 1.5px 1.5px 0}
+.p-hudc .p-hudc-schermo[data-fase=elmo] .p-hudc-punta{left:50%;top:11.5%;opacity:var(--punta)}
+.p-hudc .p-hudc-schermo[data-fase=petto] .p-hudc-punta{left:45.1%;top:27.1%;opacity:var(--punta)}
+.p-hudc .p-hudc-schermo[data-fase=palmo] .p-hudc-punta{left:77.2%;top:21.1%;opacity:var(--punta)}
+
+/* la linea di mira nemica: coordinate in pixel dello schermo, ferma (non segue lo scarto della figura) */
+.p-hudc .p-hudc-linea{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;opacity:0}
+.p-hudc .p-hudc-schermo[data-fase=minaccia] .p-hudc-linea{opacity:var(--lin)}
+.p-hudc .p-hudc-linea .mira{stroke:var(--r);stroke-width:1.2;stroke-dasharray:7 5}
+.p-hudc .p-hudc-linea .traccia{stroke:#fff1e6;stroke-width:2.4;stroke-linecap:round}
+.p-hudc .p-hudc-linea .bersaglio circle{fill:none;stroke:var(--r);stroke-width:1.2}
+.p-hudc .p-hudc-linea .bersaglio circle+circle{fill:var(--r);stroke:none}
+
+/* le foto ravvicinate: centrate sul centro del palco, dove lo zoom digitale porta il dettaglio */
+.p-hudc .p-hudc-vicino{--s:min(88svh,calc(var(--cw) + 2 * var(--gap)));position:absolute;left:50%;top:calc(var(--ptop) + var(--h) / 2);width:var(--s);height:var(--s);margin:calc(var(--s) * -.5) 0 0 calc(var(--s) * -.5);opacity:0;
+  transform:translate(calc(50% - var(--cx)),calc(50% - var(--cy))) scale(calc(1 + var(--fuoco,0) * .12));pointer-events:none}
+.p-hudc .p-hudc-schermo:not([data-ok-elmo-fronte]) .p-hudc-vicino[data-n=elmo],
+.p-hudc .p-hudc-schermo:not([data-ok-propulsore]) .p-hudc-vicino[data-n=palmo]{visibility:hidden}
+.p-hudc .p-hudc-vicino img{position:absolute;inset:0;width:100%;height:100%;max-width:none}
+.p-hudc .p-hudc-segno{position:absolute;opacity:calc(1 - var(--fuoco,0) * 2);border:1.5px solid var(--r)}
+.p-hudc .p-hudc-segno.cerchio{width:6%;height:6%;border-radius:50%;transform:translate(-50%,-50%)}
+.p-hudc .p-hudc-segno.riga{height:0;border-width:2px 0 0;transform:translateY(-50%)}
+.p-hudc .p-hudc-segno.anello{width:22%;height:22%;border-radius:50%;border-style:dashed;transform:translate(-50%,-50%)}
+.p-hudc .p-hudc-schermo[data-fase=palmo] .p-hudc-segno.anello{animation:p-hudc-gira 9s linear infinite}
+.p-hudc .p-hudc-segno.anello::after{content:"";position:absolute;inset:18%;border-radius:50%;border:1px solid var(--a)}
+.p-hudc .p-hudc-nota{position:absolute;opacity:calc(1 - var(--fuoco,0) * 2);padding:4px 8px;border-left:2px solid var(--r);background:rgba(8,2,2,.82);font:500 10.5px/16px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--w);white-space:nowrap}
+
+/* il getto della spinta (hudc-spinta.ts): sopra la foto, sotto l'interfaccia */
+.p-hudc .p-hudc-spinta{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+
+/* grana e righe: piccole immagini statiche ripetute (niente tele animate a piena risoluzione) */
+.p-hudc .p-hudc-grana{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:calc(var(--rum) * .55);
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 .55  0 0 0 0 .45  0 0 0 1.6 -.55'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.p-hudc .p-hudc-velo{position:absolute;inset:1.2% .8%;z-index:3;pointer-events:none;border-radius:40% 40% 36% 36% / 20% 20% 24% 24%;
+  box-shadow:0 0 0 40vmax #000,inset 0 0 10vmin 3vmin rgba(0,0,0,.92)}
+.p-hudc .p-hudc-velo::before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(ellipse 70% 66% at 50% 50%,transparent 55%,rgba(0,0,0,.5) 100%)}
+.p-hudc .p-hudc-velo::after{content:"";position:absolute;inset:0;border-radius:inherit;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)}
+.p-hudc .p-hudc-schermo[data-vera] :is(.p-hudc-grana,.p-hudc-velo,.p-hudc-hud,.p-hudc-crepa){opacity:0}
+
+/* l'incrinatura della visiera: sul vetro, sopra l'interfaccia */
+.p-hudc .p-hudc-crepa{position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
+
+/* ── l'interfaccia ─────────────────────────────────────────────────────── */
+.p-hudc .p-hudc-hud{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:var(--hud);font:500 10.5px/16px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--w)}
+/* bagliore rosso sul lato da cui arriva la minaccia, finché non è anticipata */
+.p-hudc .p-hudc-hud::before{content:"";position:absolute;top:0;bottom:0;left:0;width:14vw;background:linear-gradient(90deg,rgba(255,42,42,.22),transparent);opacity:0}
+.p-hudc .p-hudc-schermo[data-fonte=dx] .p-hudc-hud::before{left:auto;right:0;background:linear-gradient(270deg,rgba(255,42,42,.22),transparent)}
+.p-hudc .p-hudc-schermo[data-fase=minaccia] .p-hudc-hud::before{opacity:calc(var(--al) * (1 - var(--anti)))}
+.p-hudc .p-hudc-schermo[data-fase=minaccia][data-colpito=a] .p-hudc-hud{animation:p-hudc-scossa-a .36s ease-out}
+.p-hudc .p-hudc-schermo[data-fase=minaccia][data-colpito=b] .p-hudc-hud{animation:p-hudc-scossa-b .36s ease-out}
+
+/* fascia alta */
+.p-hudc .p-hudc-bussola{position:absolute;top:var(--alto);left:50%;width:min(440px,var(--cw));height:32px;transform:translateX(-50%);overflow:hidden;border-bottom:1px solid var(--r2);color:var(--w2);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+.p-hudc .p-hudc-nastro{position:absolute;left:50%;top:4px;display:flex;white-space:nowrap}
+.p-hudc .p-hudc-nastro span{flex:none;width:60px;text-align:center;margin-left:-30px;margin-right:30px}
+.p-hudc .p-hudc-bussola>i{position:absolute;left:50%;bottom:0;width:1px;height:8px;background:var(--r)}
+.p-hudc .p-hudc-testa{position:absolute;top:var(--alto);display:grid;gap:4px;width:var(--col)}
+.p-hudc .p-hudc-testa.sx{left:var(--pad)}
+.p-hudc .p-hudc-testa.dx{right:var(--pad);text-align:right;justify-items:end}
+.p-hudc .p-hudc-testa b{font-weight:600;color:var(--w);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.p-hudc .p-hudc-testa b i{width:6px;height:6px;border-radius:50%;background:var(--r);box-shadow:0 0 6px var(--r)}
+.p-hudc .p-hudc-testa b i:first-child{margin-left:4px}
+.p-hudc .p-hudc-testa b .giro{font-style:normal;color:var(--a);margin-left:2px}
+.p-hudc .p-hudc-testa span{color:var(--w2);white-space:nowrap}
+.p-hudc .p-hudc-testa u{text-decoration:none;margin-left:8px;color:var(--w)}
+.p-hudc .p-hudc-testa.sx u{color:var(--a)}
+
+/* colonna sinistra: il registro, le righe si accumulano e ricevono il loro OK */
+.p-hudc .p-hudc-registro{position:absolute;left:var(--pad);top:var(--corpo);width:var(--col)}
+.p-hudc .p-hudc-registro>b{display:block;font-weight:600;color:var(--w2);padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--r3)}
+.p-hudc .p-hudc-registro ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.p-hudc .p-hudc-registro li{position:relative;display:flex;align-items:center;gap:8px;height:24px;padding-left:14px;opacity:0;transform:translate3d(-8px,0,0);transition:opacity .3s,transform .3s}
+.p-hudc .p-hudc-registro li:is([data-st="1"],[data-st="2"]){opacity:1;transform:none}
+.p-hudc .p-hudc-registro li::before{content:"";position:absolute;left:0;top:50%;width:6px;height:6px;margin-top:-3px;border:1px solid var(--r2)}
+.p-hudc .p-hudc-registro li[data-st="1"]::before{background:var(--a);border-color:var(--a);animation:p-hudc-batte 1s steps(2) infinite}
+.p-hudc .p-hudc-registro li[data-st="2"]::before{background:var(--r);border-color:var(--r)}
+.p-hudc .p-hudc-registro li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--w)}
+.p-hudc .p-hudc-registro li[data-st="2"] span{color:var(--w2)}
+.p-hudc .p-hudc-registro li i{flex:1;min-width:8px;height:0;border-bottom:1px dotted var(--r2);transform:translateY(3px)}
+.p-hudc .p-hudc-registro li em{flex:none;font-style:normal;font-weight:600;color:var(--a);opacity:0;transition:opacity .2s}
+.p-hudc .p-hudc-registro li[data-st="2"] em{opacity:1}
+.p-hudc .p-hudc-registro li.mira[data-st="1"] em{opacity:1;color:var(--r)}
+
+/* colonna destra: le schede sovrapposte nella stessa cella, una sola visibile per volta (salvo la dissolvenza) */
+.p-hudc .p-hudc-destra{position:absolute;right:var(--pad);top:var(--corpo);width:var(--col);display:grid}
+.p-hudc .p-hudc-scheda{grid-area:1/1;align-self:start;padding:16px 20px 20px;border:1px solid var(--r2);background:rgba(8,2,2,.8);display:grid;gap:8px;opacity:0;visibility:hidden;contain:layout}
+.p-hudc .p-hudc-scheda::before{content:"";position:absolute;left:-1px;top:-1px;width:28px;height:2px;background:var(--r)}
+.p-hudc .p-hudc-scheda>b{font-weight:600;color:var(--w);padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--r3)}
+.p-hudc .p-hudc-scheda>p{font:400 16px/24px var(--body);letter-spacing:0;text-transform:none;color:var(--w)}
+.p-hudc .p-hudc-scheda>strong{justify-self:start;margin-top:8px;padding:4px 12px;border:1px solid var(--a);background:rgba(242,140,40,.1);font:600 12px/20px var(--mono);letter-spacing:.14em;color:var(--a);white-space:nowrap;opacity:0;transition:opacity .2s}
+.p-hudc .p-hudc-scheda[data-esito]>strong{opacity:1}
+/* la scheda della minaccia: allarme, pianta, poi la frase chiave */
+.p-hudc .p-hudc-scheda.minaccia>b{display:flex;align-items:center;gap:8px}
+.p-hudc .p-hudc-scheda.minaccia .segnale{color:var(--r);font-size:14px}
+.p-hudc .p-hudc-schermo:not([data-spinta]) .p-hudc-scheda.minaccia .segnale{animation:p-hudc-batte 1s steps(2) infinite}
+.p-hudc .p-hudc-scheda.minaccia .lato{font:500 10.5px/16px var(--mono);letter-spacing:.12em;color:var(--w2)}
+.p-hudc .p-hudc-pianta{justify-self:center;width:112px;height:112px;overflow:visible}
+.p-hudc .p-hudc-pianta circle{fill:none;stroke:var(--r2);stroke-width:.8}
+.p-hudc .p-hudc-pianta .alleato{fill:none;stroke:var(--w);stroke-width:1}
+.p-hudc .p-hudc-pianta .mira{fill:none;stroke:var(--r);stroke-width:1.2;stroke-dasharray:3 2;opacity:0}
+.p-hudc .p-hudc-schermo[data-fonte=sx] .p-hudc-pianta .mira.sx,
+.p-hudc .p-hudc-schermo[data-fonte=dx] .p-hudc-pianta .mira.dx{opacity:1}
+.p-hudc .p-hudc-pianta .tu{fill:var(--a);transition:transform .38s cubic-bezier(.12,.9,.2,1.06)}
+.p-hudc .p-hudc-schermo[data-scarto=dx][data-spinta] .p-hudc-pianta .tu{transform:translateX(14px)}
+.p-hudc .p-hudc-schermo[data-scarto=sx][data-spinta] .p-hudc-pianta .tu{transform:translateX(-14px)}
+.p-hudc .p-hudc-scheda .anticipa{padding-top:12px;border-top:1px solid var(--r3);opacity:var(--anti);transform:translate3d(0,calc((1 - var(--anti)) * 8px),0)}
+.p-hudc .p-hudc-scheda .anticipa strong{display:block;font:600 clamp(13px,1.1vw,16px)/20px var(--mono);letter-spacing:.2em;color:var(--a)}
+.p-hudc .p-hudc-scheda .anticipa p{margin-top:8px;font:400 17px/24px var(--body);letter-spacing:0;text-transform:none;color:var(--w)}
+
+/* foto ravvicinata non ancora arrivata: solo in quel momento, sotto il centro */
+.p-hudc .p-hudc-attesa{position:absolute;left:50%;top:calc(var(--ptop) + var(--h) * .5 + min(30svh,220px));transform:translateX(-50%);padding:4px 8px;background:rgba(8,2,2,.82);color:var(--a);white-space:nowrap;visibility:hidden}
+.p-hudc .p-hudc-schermo[data-stretta=elmo]:not([data-ok-elmo-fronte]) .p-hudc-attesa,
+.p-hudc .p-hudc-schermo[data-stretta=palmo]:not([data-ok-propulsore]) .p-hudc-attesa{visibility:visible;animation:p-hudc-batte 1s steps(2) infinite}
+
+/* fascia bassa */
+.p-hudc .p-hudc-dati{position:absolute;bottom:var(--basso);display:grid;gap:12px;width:var(--col)}
+.p-hudc .p-hudc-dati.sx{left:var(--pad)}
+.p-hudc .p-hudc-dati.dx{right:var(--pad);text-align:right}
+.p-hudc .p-hudc-dati dt{color:var(--w2)}
+.p-hudc .p-hudc-dati dd{margin:4px 0 0;height:16px;display:flex;align-items:center;color:var(--w);font-size:12px;font-variant-numeric:tabular-nums}
+.p-hudc .p-hudc-dati.dx dd{justify-content:flex-end}
+.p-hudc .p-hudc-dati .barre{display:block;position:relative;width:148px;height:6px}
+.p-hudc .p-hudc-dati .barre::before,.p-hudc .p-hudc-dati .barre::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,var(--r) 0 9px,transparent 9px 12px)}
+.p-hudc .p-hudc-dati .barre::before{opacity:.22}
+.p-hudc .p-hudc-dati .barre::after{clip-path:inset(0 calc((1 - var(--v)) * 100%) 0 0)}
+.p-hudc .p-hudc-tacche{gap:4px}
+.p-hudc .p-hudc-tacche i{width:12px;height:8px;background:var(--r)}
+.p-hudc .p-hudc-schermo[data-fase=minaccia][data-spinta] .p-hudc-tacche i:last-child{background:transparent;box-shadow:inset 0 0 0 1px var(--r)}
+.p-hudc .p-hudc-invito{position:absolute;left:50%;bottom:var(--basso);transform:translateX(-50%);padding:4px 10px;border:1px solid var(--r3);color:var(--w2);white-space:nowrap;visibility:hidden;opacity:var(--anti)}
+.p-hudc .p-hudc-schermo[data-fase=minaccia] .p-hudc-invito{visibility:visible}
+
+/* il mirino: piccolo e nitido; sopra una parte della figura si stringe con uno scatto e passa all'ambra */
+.p-hudc .p-hudc-mirino{position:absolute;left:0;top:0;width:0;height:0;will-change:transform;--m:var(--r)}
+.p-hudc .p-hudc-mirino .anello{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border:1px solid var(--m);border-radius:50%;transition:transform .14s cubic-bezier(.3,1.8,.5,1),border-color .14s}
+.p-hudc .p-hudc-mirino .anello::after{content:"";position:absolute;left:50%;top:50%;width:2px;height:2px;margin:-1px;background:var(--m)}
+.p-hudc .p-hudc-mirino i{position:absolute;background:var(--m);transition:transform .14s cubic-bezier(.3,1.8,.5,1),background-color .14s}
+.p-hudc .p-hudc-mirino i:nth-of-type(1){left:-.5px;top:-20px;width:1px;height:7px}
+.p-hudc .p-hudc-mirino i:nth-of-type(2){left:-.5px;top:13px;width:1px;height:7px}
+.p-hudc .p-hudc-mirino i:nth-of-type(3){top:-.5px;left:-20px;height:1px;width:7px}
+.p-hudc .p-hudc-mirino i:nth-of-type(4){top:-.5px;left:13px;height:1px;width:7px}
+.p-hudc .p-hudc-mirino u{position:absolute;left:24px;top:-26px;padding:1px 6px;background:rgba(8,2,2,.66);text-decoration:none;white-space:nowrap;color:var(--w2);border-left:1px solid var(--m)}
+.p-hudc .p-hudc-mirino[data-verso=sx] u{left:auto;right:24px;border-left:0;border-right:1px solid var(--m)}
+.p-hudc .p-hudc-mirino[data-preso]{--m:var(--a)}
+.p-hudc .p-hudc-mirino[data-preso] .anello{transform:scale(.62)}
+.p-hudc .p-hudc-mirino[data-preso] i:nth-of-type(1){transform:translateY(5px)}
+.p-hudc .p-hudc-mirino[data-preso] i:nth-of-type(2){transform:translateY(-5px)}
+.p-hudc .p-hudc-mirino[data-preso] i:nth-of-type(3){transform:translateX(5px)}
+.p-hudc .p-hudc-mirino[data-preso] i:nth-of-type(4){transform:translateX(-5px)}
+.p-hudc .p-hudc-mirino[data-preso] u{color:var(--a)}
+
+/* ── sopra la ripresa: stacco d'ottica, testo d'apertura, palpebre, giunzione rossa, riga d'accensione ─────── */
+.p-hudc .p-hudc-taglio{position:absolute;inset:0;z-index:5;background:#000;opacity:var(--taglio);pointer-events:none}
+.p-hudc .p-hudc-intro{position:absolute;left:var(--pad);top:50%;z-index:6;max-width:min(46ch,calc(50vw - var(--pad) - 24px),88vw);transform:translateY(calc(-50% - (1 - var(--intro)) * 3vh));opacity:var(--intro);text-shadow:0 2px 18px #000}
+.p-hudc .p-hudc-palpebra{position:absolute;left:-6%;right:-6%;height:62%;z-index:7;background:#000;opacity:var(--palp);pointer-events:none}
+.p-hudc .p-hudc-palpebra.su{top:0;border-radius:0 0 50% 50% / 0 0 24% 24%;box-shadow:inset 0 -2px 0 rgba(255,59,47,.3);transform:translate3d(0,calc((var(--chiudi) - 1) * 104%),0)}
+.p-hudc .p-hudc-palpebra.giu{bottom:0;border-radius:50% 50% 0 0 / 24% 24% 0 0;box-shadow:inset 0 2px 0 rgba(255,59,47,.3);transform:translate3d(0,calc((1 - var(--chiudi)) * 104%),0)}
+.p-hudc .p-hudc-giunta{position:absolute;left:10%;right:10%;top:50%;height:2px;margin-top:-1px;z-index:8;pointer-events:none;opacity:var(--giunta);transform:scaleX(calc(.25 + .75 * var(--giunta)));
+  background:linear-gradient(90deg,transparent,#ff2a2a 18%,#ff6a50 50%,#ff2a2a 82%,transparent);box-shadow:0 0 18px 3px rgba(255,42,42,.5)}
+.p-hudc .p-hudc-riga{position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;z-index:8;pointer-events:none;background:#ffd8c6;box-shadow:0 0 22px 4px rgba(255,59,47,.8);opacity:var(--riga);transform:scaleX(calc(.15 + .85 * var(--riga)))}
+
+/* ── autodiagnosi: al buio, a visiera chiusa; a schermo largo su due colonne (marchio | elenco) ─────── */
+.p-hudc .p-hudc-diagnosi{--rh:20px;--vis:12;position:absolute;inset:0;z-index:9;display:grid;place-items:center;padding:calc(51px + 16px) var(--pad) 24px;pointer-events:none;
+  opacity:var(--dg);visibility:hidden;font:500 10.5px/16px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--w)}
+.p-hudc .p-hudc-schermo[data-fase=diagnosi] .p-hudc-diagnosi{visibility:visible}
+.p-hudc .p-hudc-diagnosi .ang{position:absolute;width:32px;height:32px;border:0 solid var(--r);opacity:clamp(0,var(--dgp) * 6,1)}
+.p-hudc .p-hudc-diagnosi .ang:nth-of-type(1){left:var(--pad);top:calc(51px + 16px);border-width:1.5px 0 0 1.5px}
+.p-hudc .p-hudc-diagnosi .ang:nth-of-type(2){right:var(--pad);top:calc(51px + 16px);border-width:1.5px 1.5px 0 0}
+.p-hudc .p-hudc-diagnosi .ang:nth-of-type(3){left:var(--pad);bottom:24px;border-width:0 0 1.5px 1.5px}
+.p-hudc .p-hudc-diagnosi .ang:nth-of-type(4){right:var(--pad);bottom:24px;border-width:0 1.5px 1.5px 0}
+.p-hudc .p-hudc-diagnosi-in{width:min(900px,100%);display:grid;grid-template-columns:1fr 1.1fr;gap:clamp(32px,5vw,80px);align-items:center;transform:scale(calc(1.02 - var(--dg) * .02))}
+.p-hudc .p-hudc-diagnosi .sopra{display:block;color:var(--w2)}
+.p-hudc .p-hudc-diagnosi .marchio{display:block;margin-top:8px;font:400 clamp(48px,6.4vw,96px)/.9 var(--display);letter-spacing:.03em;color:var(--w);text-shadow:0 0 18px rgba(255,59,47,.25)}
+.p-hudc .p-hudc-diagnosi .barra{position:relative;display:block;height:2px;margin:16px 0 8px;background:var(--r3)}
+.p-hudc .p-hudc-diagnosi .barra u{position:absolute;inset:0;background:var(--r);transform-origin:left;transform:scaleX(var(--dgp))}
+.p-hudc .p-hudc-diagnosi em{display:flex;justify-content:space-between;font-style:normal;color:var(--w2);font-variant-numeric:tabular-nums}
+.p-hudc .p-hudc-diagnosi .log{height:calc(var(--rh) * var(--vis));overflow:hidden}
+.p-hudc .p-hudc-diagnosi ol{margin:0;padding:0;list-style:none;transform:translate3d(0,calc(max(0,var(--dgp) * var(--n) - var(--vis)) * var(--rh) * -1),0)}
+.p-hudc .p-hudc-diagnosi li{display:flex;align-items:center;gap:12px;height:var(--rh);opacity:clamp(0,calc(var(--dgp) * var(--n) - var(--i)),1)}
+.p-hudc .p-hudc-diagnosi li s{text-decoration:none;color:var(--r);font-variant-numeric:tabular-nums}
+.p-hudc .p-hudc-diagnosi li span{white-space:nowrap}
+.p-hudc .p-hudc-diagnosi li i{flex:1;min-width:12px;height:0;border-bottom:1px dotted var(--r2);transform:translateY(3px)}
+.p-hudc .p-hudc-diagnosi li b{font-weight:600;color:var(--a);opacity:clamp(0,calc((var(--dgp) * var(--n) - var(--i) - .55) * 3),1)}
+.p-hudc .p-hudc-diagnosi .pronta{margin-top:16px;letter-spacing:.32em;color:var(--a);opacity:clamp(0,calc((var(--dgp) - .965) * 40),1)}
+@media (max-height:620px){.p-hudc .p-hudc-diagnosi{--vis:7}.p-hudc .p-hudc-diagnosi .log{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 24%);mask-image:linear-gradient(to bottom,transparent,#000 24%)}}
+
+@keyframes p-hudc-gira{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes p-hudc-batte{50%{opacity:.15}}
+@keyframes p-hudc-scossa-a{0%{transform:translate(0,0)}20%{transform:translate(7px,-3px)}45%{transform:translate(-4px,2px)}70%{transform:translate(2px,-1px)}100%{transform:translate(0,0)}}
+@keyframes p-hudc-scossa-b{0%{transform:translate(0,0)}20%{transform:translate(-7px,3px)}45%{transform:translate(4px,-2px)}70%{transform:translate(-2px,1px)}100%{transform:translate(0,0)}}
+
+/* ── schermi medi (820–1199): stessa griglia, colonne più strette; le etichette solo sul margine sinistro ── */
+@media (max-width:1199px){
+  .p-hudc .p-hudc-giunto.dx,.p-hudc .p-hudc-fili .dx{display:none}
+  .p-hudc .p-hudc-scheda{padding:14px 16px 16px}
+  .p-hudc .p-hudc-dati .barre{width:120px}
+}
+
+/* ── telefono: soggetto sopra, testi sotto ─────────────────────────────── */
+@media (max-width:819px){
+  .p-hudc{height:560vh}
+  .p-hudc .p-hudc-schermo{--basso:16px;--h:min(48svh,118vw);--ptop:calc(51px + 84px);--cw:calc(100vw - 2 * var(--pad))}
+  .p-hudc .p-hudc-hud{font-size:10px;letter-spacing:.08em}
+  .p-hudc .p-hudc-bussola{width:40vw;top:calc(51px + 8px);height:26px}
+  .p-hudc .p-hudc-nastro span{width:40px;margin-left:-20px;margin-right:20px}
+  .p-hudc .p-hudc-testa{top:calc(51px + 40px);width:auto}
+  .p-hudc .p-hudc-registro,.p-hudc .p-hudc-dati.sx{display:none}
+  .p-hudc .p-hudc-destra{left:var(--pad);right:var(--pad);width:auto;top:calc(var(--ptop) + var(--h) * .96)}
+  .p-hudc .p-hudc-scheda{padding:12px 16px 14px;gap:4px}
+  .p-hudc .p-hudc-scheda>b{padding-bottom:4px}
+  .p-hudc .p-hudc-scheda>strong{font-size:11px;margin-top:4px}
+  .p-hudc .p-hudc-pianta{display:none}
+  .p-hudc .p-hudc-scheda .anticipa{padding-top:8px}
+  .p-hudc .p-hudc-scheda .anticipa p{font-size:16px}
+  .p-hudc .p-hudc-dati.dx{left:var(--pad);right:var(--pad);width:auto;grid-template-columns:repeat(3,minmax(0,1fr));text-align:left}
+  .p-hudc .p-hudc-dati.dx dd{justify-content:flex-start;font-size:11px;margin-top:2px}
+  .p-hudc .p-hudc-invito{bottom:calc(var(--basso) + 48px)}
+  .p-hudc .p-hudc-giunto{font-size:10px;letter-spacing:.06em}
+  .p-hudc .p-hudc-vicino{--s:min(92vw,50svh)}
+  .p-hudc .p-hudc-attesa{top:calc(var(--ptop) + var(--h) * .5 + 22svh)}
+  .p-hudc .p-hudc-nota{font-size:10px;letter-spacing:.08em;padding:2px 6px}
+  .p-hudc .p-hudc-schermo[data-vera][data-fase=fuori] .p-hudc-vera{opacity:.26}
+  .p-hudc .p-hudc-diagnosi{--rh:22px;padding-top:calc(51px + 12px)}
+  .p-hudc .p-hudc-diagnosi-in{grid-template-columns:1fr;gap:16px;width:min(440px,100%)}
+  .p-hudc .p-hudc-diagnosi .marchio{font-size:clamp(44px,12vw,60px)}
+  .p-hudc .p-hudc-diagnosi .ang:nth-of-type(-n+2){top:calc(51px + 12px)}
+  .p-hudc .p-hudc-diagnosi li{gap:8px}
+  .p-hudc .p-hudc-intro{max-width:88vw}
+}
+@media (max-width:819px) and (max-height:700px){.p-hudc .p-hudc-diagnosi{--vis:8}}
+
+/* ── meno movimento: un fotogramma fisso della fase di aggancio ───────── */
+.p-hudc.is-fermo{height:auto}
+.p-hudc.is-fermo .p-hudc-schermo{position:relative}
+.p-hudc.is-fermo .p-hudc-intro-ferma{padding-bottom:clamp(32px,5vw,56px)}
+.p-hudc.is-fermo .p-hudc-mirino{left:50%;top:calc(var(--ptop) + var(--h) * .27)}
+.p-hudc.is-fermo *,.p-hudc.is-fermo *::before,.p-hudc.is-fermo *::after{animation:none!important;transition:none!important}

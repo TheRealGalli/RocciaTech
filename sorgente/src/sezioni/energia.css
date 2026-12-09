@@ -1,0 +1,132 @@
+/* Energia: scena ferma in tre tempi. Le variabili --h --o1 --x --o2 --r --z arrivano da Energia.tsx (0..1). */
+.s-energia{
+  --h:0; --o1:1; --x:0; --o2:0; --r:0; --z:0;
+  position:relative; height:300vh; background:var(--bg);
+}
+.s-energia .e-palco{
+  position:sticky; top:0; height:100svh; overflow:hidden;
+  display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); align-items:center;
+  gap:clamp(24px,4vw,64px); padding:calc(51px + 2vh) var(--pad) 3vh;
+}
+
+/* ---------- immagini ---------- */
+.s-energia .e-vista{position:relative; height:100%; min-height:0; container-type:size}
+.s-energia figure{margin:0; position:absolute; left:50%; top:50%; will-change:transform,opacity}
+.s-energia figure img{width:100%; height:100%; object-fit:contain}
+.s-energia .e-sopra{position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none}
+
+/* busto: grande, leggermente ingrandito all'inizio; esce verso l'alto */
+.s-energia .e-busto{
+  width:min(100cqw,100cqh); aspect-ratio:1;
+  transform:translate(-50%,calc(-50% - var(--x) * 105cqh)) scale(calc(1.08 - var(--h) * .08));
+  opacity:calc(1 - var(--x) * .7);
+}
+/* schiena: entra dal basso, poi si spegne sotto la frase finale */
+.s-energia .e-schiena{
+  width:min(100cqw,calc(100cqh * .75)); aspect-ratio:864/1152;
+  transform:translate(-50%,calc(-50% + (1 - var(--x)) * 105cqh)) scale(calc(1 + var(--z) * .06));
+  opacity:calc((.3 + var(--x) * .7) * (1 - var(--z) * .8));
+}
+
+/* esagono attorno alla sede: si traccia con lo scorrimento */
+.s-energia .e-esagono{
+  fill:none; stroke:var(--anima); stroke-width:4; stroke-linejoin:round;
+  stroke-dasharray:100px 100px; stroke-dashoffset:calc((1 - var(--h)) * 100px);
+  opacity:calc(.35 + var(--h) * .65);
+}
+/* contatti: spenti = anello sottile; accesi = ambra con alone */
+.s-energia .e-punto{fill:var(--bg); stroke:var(--anima); stroke-width:1.5; vector-effect:non-scaling-stroke; opacity:.45; transition:opacity .35s var(--ease)}
+.s-energia .e-alone{fill:var(--anima); opacity:0; transform-box:fill-box; transform-origin:center; transform:scale(.4); transition:opacity .4s var(--ease),transform .4s var(--ease)}
+.s-energia .e-contatto.on .e-punto{fill:var(--anima); opacity:1}
+.s-energia .e-contatto.on .e-alone{opacity:.28; transform:scale(1)}
+
+/* riquadri sulle batterie */
+.s-energia .e-riquadro{
+  fill:none; stroke:var(--anima); stroke-width:3;
+  stroke-dasharray:100px 100px; stroke-dashoffset:calc((1 - var(--r)) * 100px);
+  opacity:calc(var(--r) * (1 - var(--z)));
+}
+
+/* ---------- testi ---------- */
+.s-energia .e-testi{position:relative; height:100%; min-height:0}
+.s-energia .e-t1,.s-energia .e-t2{position:absolute; left:0; right:0; top:50%; max-width:34rem}
+.s-energia .e-t1{transform:translateY(calc(-50% - (1 - var(--o1)) * 40px)); opacity:var(--o1)}
+.s-energia .e-t2{
+  transform:translateY(calc(-50% + (1 - var(--o2)) * 40px)); opacity:var(--o2);
+  clip-path:inset(0 0 calc((1 - var(--o2)) * 100%) 0);
+}
+.s-energia .e-t1 .lead,.s-energia .e-t2 .lead{max-width:38ch}
+
+/* lettura di strumento */
+.s-energia .e-lettura{margin-top:28px; border-top:1px solid var(--line2); font:500 13px/1.4 var(--mono); letter-spacing:.16em; text-transform:uppercase}
+.s-energia .e-lettura>div{display:flex; gap:18px; justify-content:space-between; padding:12px 0; border-bottom:1px solid var(--line)}
+.s-energia .e-lettura dt{color:var(--mute)}
+.s-energia .e-valore{color:var(--ink2); white-space:pre}
+.s-energia .e-valore.fisso{color:var(--anima)}
+
+/* lista di controllo che si spunta */
+.s-energia .e-lista{margin-top:26px; display:grid; gap:14px}
+.s-energia .e-spunta{display:flex; align-items:center; gap:14px; font-size:clamp(16px,1.3vw,18px); color:var(--ink)}
+.s-energia .e-spunta>i{position:relative; flex:none; width:20px; height:20px; border:1px solid var(--line2); border-radius:3px}
+.s-energia .e-spunta>i::after{
+  content:""; position:absolute; left:6px; top:2px; width:6px; height:11px;
+  border:solid var(--anima); border-width:0 2px 2px 0;
+  transform:rotate(45deg) scale(0); transition:transform .3s var(--ease);
+}
+.s-energia .e-spunta{opacity:.42; transition:opacity .35s var(--ease)}
+.s-energia .e-spunta.on{opacity:1}
+.s-energia .e-spunta.on>i{border-color:var(--anima)}
+.s-energia .e-spunta.on>i::after{transform:rotate(45deg) scale(1)}
+
+/* tempo 3: la frase sola */
+.s-energia .e-t3{
+  position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center;
+  padding:51px var(--pad) 0; text-align:center; pointer-events:none;
+  opacity:var(--z); transform:translateY(calc((1 - var(--z)) * 6vh));
+}
+.s-energia .e-frase{font:400 clamp(44px,7.4vw,124px)/.95 var(--display); text-transform:uppercase; letter-spacing:.01em; color:var(--ink); max-width:14ch}
+.s-energia .e-parola{position:relative; display:inline-block; color:var(--mute)}
+.s-energia .e-parola::after{
+  content:attr(data-p); position:absolute; left:0; top:0; color:var(--anima);
+  opacity:0; clip-path:inset(0 100% 0 0); transition:opacity .3s var(--ease),clip-path .5s var(--ease);
+}
+.s-energia .e-parola.on::after{opacity:1; clip-path:inset(0 0 0 0)}
+.s-energia .e-perora{margin-top:28px; font:500 13px/1.4 var(--mono); letter-spacing:.24em; text-transform:uppercase; color:var(--ink2); opacity:0; transition:opacity .6s var(--ease)}
+.s-energia .e-perora.on{opacity:1}
+
+/* ---------- telefono: una colonna, scena più corta ---------- */
+@media (max-width:819px), (pointer:coarse) and (max-width:1024px){
+  .s-energia{height:220vh}
+  .s-energia .e-palco{grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,46fr) minmax(0,54fr); gap:12px; padding:calc(51px + 8px) var(--pad) 16px}
+  .s-energia .e-testi{align-self:stretch}
+  .s-energia .e-t1,.s-energia .e-t2{top:0; max-width:none}
+  .s-energia .e-t1{transform:translateY(calc((var(--o1) - 1) * 24px))}
+  .s-energia .e-t2{transform:translateY(calc((1 - var(--o2)) * 24px))}
+  .s-energia .h2{font-size:clamp(34px,10vw,48px); margin-top:10px}
+  .s-energia .lead{font-size:16px; margin-top:12px}
+  .s-energia .e-lettura{margin-top:16px; font-size:12px; letter-spacing:.1em}
+  .s-energia .e-lettura>div{padding:9px 0}
+  .s-energia .e-lista{margin-top:16px; gap:10px}
+  .s-energia .e-spunta{font-size:16px}
+  .s-energia .e-frase{font-size:clamp(40px,12vw,64px)}
+}
+
+/* ---------- meno movimento: tutto fermo, nello stato finale, uno sotto l'altro ---------- */
+.s-energia.e-fermo{--h:1; --o1:1; --x:0; --o2:1; --r:1; --z:0; height:auto}
+.s-energia.e-fermo .e-palco{
+  position:relative; height:auto; overflow:visible;
+  grid-template-areas:"busto t1" "schiena t2" "t3 t3"; row-gap:clamp(40px,6vw,80px);
+  padding:clamp(64px,10vw,120px) var(--pad);
+}
+.s-energia.e-fermo .e-vista,.s-energia.e-fermo .e-testi{display:contents}
+.s-energia.e-fermo figure{position:relative; left:auto; top:auto; transform:none; opacity:1; width:100%; max-width:560px; justify-self:center; will-change:auto}
+.s-energia.e-fermo .e-busto{grid-area:busto}
+.s-energia.e-fermo .e-schiena{grid-area:schiena; max-width:440px}
+.s-energia.e-fermo .e-t1{grid-area:t1}
+.s-energia.e-fermo .e-t2{grid-area:t2}
+.s-energia.e-fermo .e-t1,.s-energia.e-fermo .e-t2{position:static; transform:none; opacity:1; clip-path:none}
+.s-energia.e-fermo .e-t3{grid-area:t3; position:static; transform:none; opacity:1; padding:0}
+.s-energia.e-fermo *,.s-energia.e-fermo *::after{transition:none}
+@media (max-width:819px){
+  .s-energia.e-fermo .e-palco{grid-template-columns:minmax(0,1fr); grid-template-rows:none; grid-template-areas:"busto" "t1" "schiena" "t2" "t3"}
+}

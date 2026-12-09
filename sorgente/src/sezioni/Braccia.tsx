@@ -1,0 +1,654 @@
+import { useEffect, useRef } from 'react'
+import { useAvanza, tratto, dolce, img, fermo, tocco, B } from '../roccia'
+import Voce, { type Vita } from '../Voce'
+import './braccia.css'
+
+/* Braccia e propulsore principale: scena ferma in tre tempi.
+   1. il braccio entra di lato, due anelli segnano i motori (spalla, gomito), la frase si compone da lati opposti;
+   2. la mano sale e si ferma a destra, lasciando aria: il propulsore principale, d'attacco. Tre righe si accendono a tre
+      soglie (Scarica, Colpisce, Accende l'aria) e un campo di caratteri ASCII, disegnato SOPRA la foto e sotto i testi,
+      mostra ciò che accade:
+      · Scarica  = linee nette che corrono sull'avambraccio fino al palmo e ne escono, strette, verso fuori campo, a impulsi;
+      · Colpisce = un fronte d'urto che parte dal disco e attraversa lo schermo davanti alla mano, denso al centro e rado
+                   ai bordi; poi resta acceso con fronti più calmi, a intervalli;
+      · Accende l'aria = l'impulso non si vede in volo: in una zona libera i caratteri si addensano in un piccolo globo
+                   azzurro-bianco (plasma), che lampeggia e scoppia in un anello d'urto che si allarga e si disfa;
+                   poi si ripete, più piccolo. È l'unico punto azzurro della sezione.
+      Tra una figura e l'altra il quadrato del logo (la R con la spada, campionata in caratteri) attraversa lo schermo
+      e lascia una scia che si disfa: il passaggio è guidato dallo scorrimento.
+   3. buio, la mano resta scura e la frase di chiusura entra in due tempi. */
+
+/* Soglie della scena (t da 0 a 1). Sezione più lunga: ogni colpo ha circa due terzi di schermo di scorrimento. */
+const SOGLIE = [0.33, 0.47, 0.61]   // Scarica, Colpisce, Accende l'aria
+const PASSAGGI = [0.47, 0.61]       // il quadrato del logo è a metà schermo qui
+const BUIO = 0.78                   // dopo questa soglia niente più eventi sul disco
+const CAMPO_DA = 0.26, CAMPO_A = 0.85   // fuori da qui il campo ASCII non gira
+
+/* Posizioni misurate sulle immagini, in percentuale della loro larghezza/altezza. */
+// braccio 864×1152: motore di spalla (451,188), motore di gomito (289,518), griglie (375,745)
+// propulsore 1024×1024: disco al centro (511,595), raggio esterno circa 95 px; mano tra x 15% e 88%, polso in basso a sinistra
+
+// voci sui giunti (componente comune Voce): punto in % della figura del braccio
+const VOCI = [
+  { x: 52.2, y: 16.3, lato: 'dx', lungo: 12, nome: 'Spalla', nota: 'motore' },
+  { x: 33.4, y: 45, lato: 'sx', lungo: 13, nome: 'Gomito', nota: 'motore' },
+  { x: 43.4, y: 64.7, lato: 'dx', lungo: 16, nome: 'Griglie', nota: 'di raffreddamento' },
+] as const
+// nascono una dopo l'altra mentre gli anelli si accendono, spariscono prima che il braccio esca
+const VITA = (k: number): Vita => [0.07 + k * 0.0175, 0.12 + k * 0.0175, 0.17 + k * 0.0056, 0.2 + k * 0.0056]
+
+const VERBI = [
+  { v: 'Scarica.', nota: 'energia alle armi compatibili' },
+  { v: 'Colpisce.', nota: 'peso a un colpo' },
+  { v: 'Accende l’aria.', nota: 'un impulso, un lampo azzurro, un’onda d’urto' },
+]
+
+/* ---------- Campo ASCII ---------- */
+const RAMPA = ' .·:-=+*#%@'
+const CODICI = Array.from(RAMPA, c => c.charCodeAt(0))   // 11 gradini, 0 = spazio
+// 0 ambra tenue, 1 ambra, 2 bianco caldo, 3 rosso (accenti); 4 azzurro e 5 bianco freddo solo per il globo di plasma
+const COLORI = ['rgba(242,140,40,0.5)', 'rgba(242,140,40,0.85)', 'rgba(255,228,196,0.95)', 'rgba(255,42,42,0.85)',
+  'rgba(111,211,255,0.95)', 'rgba(228,246,255,1)']
+const MAX_CELLE = 9000, MAX_CELLE_TEL = 2400
+const DUR = [560, 1300, 180]        // durata degli eventi sul disco: scarica, colpo, impulso (ms)
+
+// numeri pseudo-casuali fissi per cella: lo stesso stato dà sempre gli stessi caratteri
+const hash = (a: number, b: number) => {
+  let h = (a * 374761393 + b * 668265263) | 0
+  h = (h ^ (h >>> 13)) * 1274126177
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+}
+const unita = (x: number, y: number): [number, number] => { const l = Math.hypot(x, y); return [x / l, y / l] }
+
+// un filo della scarica: netto, con pacchetti che corrono verso +s; s oltre `sig` non è ancora arrivato
+const filo = (s: number, off: number, th: number, sig: number, testa: number, ora: number, passo: number, base: number) => {
+  if (off >= th || s > sig) return 0
+  let f = (s - ora * 0.55) / passo
+  f -= Math.floor(f)
+  let v = f > 0.82 ? 0.55 + 2.5 * (f - 0.82) : base
+  if (sig - s < testa) v = 1
+  return v * (1 - 0.5 * off / th)
+}
+
+// accento dell'ultima cella calcolata dagli aiuti qui sotto (0 nessuno): evita di creare oggetti per cella
+let ACC = 0
+
+// fronte d'urto dal disco: p da 0 (sul disco) a 1 (fuori schermo); denso al centro, rado ai bordi, scia tremante dietro
+const urto = (rho: number, sd: number, p: number, r0: number, Rmax: number, cw: number, ora: number) => {
+  ACC = 0
+  const ampR = rho < Rmax ? 1 - rho / Rmax : 0
+  if (ampR <= 0 || sd >= 0.6 + 0.4 * ampR) return 0
+  const a = 0.55 + 0.45 * ampR
+  const r = r0 + (Rmax - r0) * p, wf = cw * (2.2 + 3 * p)
+  const dl = rho - r
+  let I = 0
+  if (dl > -3 * wf && dl < 3 * wf) {
+    const f = Math.exp(-(dl * dl) / (wf * wf))
+    I = f * (0.35 + 0.65 * a)
+    if (f > 0.85) ACC = rho < 0.22 * Rmax ? 3 : sd > 0.7 ? 2 : 0     // pochi accenti: rosso vicino al disco, bianco qua e là
+  }
+  if (dl < 0) {
+    const wk = 0.32 * Math.exp(dl / (0.18 * Rmax)) * a * (0.5 + 0.5 * Math.sin(sd * 40 + ora * 0.006))
+    if (wk > I) { I = wk; ACC = 0 }
+  }
+  return I
+}
+
+// plasma: u da 0 a 1 = raccolta dei caratteri, lampo, anello d'urto che si allarga e si disfa
+const plasma = (dG: number, sd: number, u: number, rg: number, Rg: number, diag: number, cw: number) => {
+  ACC = 0
+  const racc = dolce(tratto(u, 0, 0.3))
+  const lampo = tratto(u, 0.28, 0.36) * (1 - tratto(u, 0.36, 0.46))
+  const resto = 1 - tratto(u, 0.36, 0.6)
+  const bu = tratto(u, 0.36, 1)
+  let I = 0
+  if (bu <= 0 && dG > rg && sd < 0.5 + 0.5 * racc) {                 // anello di caratteri che si stringe sul punto
+    const di = dG - (Rg * (1 - racc) + rg * racc)
+    if (di > -2 * cw && di < 2 * cw) I = (0.35 + 0.4 * racc) * (1 - Math.abs(di) / (2 * cw))
+  }
+  const globo = rg * (1 + 0.6 * lampo)
+  if (dG < globo) {                                                  // il globo: denso, azzurro, cuore bianco freddo
+    const k = (racc * resto + lampo) * (1 - 0.4 * dG / globo)
+    if (k > I) { I = k; ACC = k > 0.5 ? (dG < globo * 0.5 && (racc > 0.85 || lampo > 0.3) ? 5 : 4) : 0 }
+  }
+  if (bu > 0 && sd > bu * 0.85) {                                    // anello d'urto
+    const rR = rg + (1 - (1 - bu) * (1 - bu)) * 0.35 * diag, wr = cw * (1.2 + 2 * bu)
+    const dr = dG - rR
+    if (dr > -3 * wr && dr < 3 * wr) {
+      const v = Math.exp(-(dr * dr) / (wr * wr)) * Math.pow(1 - bu, 0.6) * (0.5 + 0.5 * sd)
+      if (v > I) { I = v; ACC = v > 0.6 && bu < 0.4 ? 2 : 0 }
+    }
+  }
+  return I
+}
+
+/* Logo in caratteri: l'immagine della barra campionata su una griglia LG×LG (alfa e «bianco» per cella). */
+const LG = 48
+const campionaLogo = (fatto: (a: Float32Array, w: Float32Array) => void) => {
+  const c = document.createElement('canvas')
+  c.width = c.height = LG
+  const g = c.getContext('2d', { willReadFrequently: true })
+  if (!g) return
+  const leggi = () => {
+    try {
+      const d = g.getImageData(0, 0, LG, LG).data
+      const a = new Float32Array(LG * LG), w = new Float32Array(LG * LG)
+      for (let k = 0; k < LG * LG; k++) { a[k] = d[k * 4 + 3] / 255; w[k] = d[k * 4 + 2] / 255 }   // il blu separa il bianco dall'ambra
+      fatto(a, w)
+    } catch { /* tela non leggibile: resta senza logo */ }
+  }
+  // riserva: quadrato stondato ambra e R bianca in Anton
+  const riserva = () => {
+    g.clearRect(0, 0, LG, LG)
+    g.fillStyle = '#F28C28'
+    g.beginPath(); g.roundRect(0, 0, LG, LG, LG * 0.2); g.fill()
+    g.fillStyle = '#fff'
+    g.font = `${LG * 0.72}px Anton, Impact, sans-serif`
+    g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.fillText('R', LG / 2, LG * 0.52)
+    leggi()
+  }
+  const im = new Image()
+  im.onload = () => {
+    g.drawImage(im, 0, 0, LG, LG)
+    try { g.getImageData(0, 0, 1, 1); leggi() } catch { riserva() }
+  }
+  im.onerror = riserva
+  im.src = `${B}img/logo-roccia-tech.png?v=2`
+}
+
+type Evento = { t0: number; tipo: number }
+type Campo = {
+  g: CanvasRenderingContext2D | null
+  W: number; H: number; cw: number; ch: number; cols: number; rows: number; stretto: boolean
+  seme: Float32Array; file: Uint16Array[]; pieno: Uint8Array
+  giro: number; ultimo: number; sporco: boolean; cambia: boolean
+  tx0: number; tx1: number; ty0: number; ty1: number; tTesto: number
+  logoA: Float32Array | null; logoW: Float32Array | null
+}
+
+export default function Braccia() {
+  const sez = useRef<HTMLElement>(null)
+  const tela = useRef<HTMLCanvasElement>(null)        // piccola, sopra il disco: lampi degli eventi
+  const campoTela = useRef<HTMLCanvasElement>(null)   // a tutto schermo, dietro la foto: il campo ASCII
+  const scossa = useRef<HTMLDivElement>(null)
+  const telefono = tocco || (typeof matchMedia !== 'undefined' && matchMedia('(max-width: 819px)').matches)
+
+  /* Stato fuori da React: niente setState durante lo scorrimento. */
+  const stato = useRef({
+    n: fermo ? 3 : 0, eventi: [] as Evento[], giro: 0, attese: [] as number[],
+    t: 0, tScroll: 0, tEvento: -1e9, tColpo: -1e9, visibile: false,
+  })
+  const campo = useRef<Campo>({
+    g: null, W: 0, H: 0, cw: 10, ch: 17, cols: 0, rows: 0, stretto: false,
+    seme: new Float32Array(0), file: [], pieno: new Uint8Array(6),
+    giro: 0, ultimo: 0, sporco: false, cambia: true, tx0: 0, tx1: 0, ty0: 0, ty1: 0, tTesto: -1e9, logoA: null, logoW: null,
+  })
+
+  /* ---------- Tela del disco: un lampo per evento, gira solo mentre ce n'è uno ---------- */
+  const disegna = () => {
+    const s = stato.current
+    const c = tela.current
+    s.giro = 0
+    if (!c) return
+    const g = c.getContext('2d')
+    if (!g) return
+    const W = c.width, H = c.height
+    g.clearRect(0, 0, W, H)
+    const ora = performance.now()
+    let k = 0
+    for (const p of s.eventi) if (ora - p.t0 < DUR[p.tipo]) s.eventi[k++] = p   // compatta senza nuovi array
+    s.eventi.length = k
+    if (!k) return
+    const cx = W / 2, cy = H / 2
+    const rDisco = W * 0.133            // il disco occupa circa 0,133 del lato della tela
+    const rMax = W * 0.48
+    const px = W / Math.max(c.clientWidth, 1)   // pixel della tela per pixel CSS
+    g.globalCompositeOperation = 'lighter'
+    for (const p of s.eventi) {
+      const e = ora - p.t0
+      if (p.tipo === 0) {
+        // scarica: tre impulsi brevi, il bordo del disco si accende a scatti
+        for (let i = 0; i < 3; i++) {
+          const q = e - i * 170
+          if (q < 0 || q >= 160) continue
+          const l = 1 - q / 160
+          const rg = g.createRadialGradient(cx, cy, 0, cx, cy, rDisco * 0.85)
+          rg.addColorStop(0, `rgba(255,214,170,${0.3 * l})`)
+          rg.addColorStop(1, 'rgba(242,140,40,0)')
+          g.fillStyle = rg
+          g.beginPath(); g.arc(cx, cy, rDisco * 0.85, 0, Math.PI * 2); g.fill()
+          g.strokeStyle = `rgba(242,160,80,${0.5 * l})`
+          g.lineWidth = 1.2 * px
+          g.beginPath(); g.arc(cx, cy, rDisco * 1.02, 0, Math.PI * 2); g.stroke()
+        }
+      } else if (p.tipo === 1) {
+        // colpo: lampo caldo e anelli che partono dal centro, sfalsati di poco
+        const l = Math.max(0, 1 - e / 260)
+        if (l > 0) {
+          const rg = g.createRadialGradient(cx, cy, 0, cx, cy, rDisco * 0.9)
+          rg.addColorStop(0, `rgba(255,226,190,${0.55 * l * l})`)
+          rg.addColorStop(0.45, `rgba(242,140,40,${0.22 * l * l})`)
+          rg.addColorStop(1, 'rgba(242,140,40,0)')
+          g.fillStyle = rg
+          g.beginPath(); g.arc(cx, cy, rDisco * 0.9, 0, Math.PI * 2); g.fill()
+        }
+        const anelli = telefono ? 2 : 3
+        for (let i = 0; i < anelli; i++) {
+          const q = (e - i * 110) / 900
+          if (q <= 0 || q >= 1) continue
+          const u = 1 - Math.pow(1 - q, 3)
+          const r = rDisco * 0.25 + (rMax - rDisco * 0.25) * u
+          const a = (q < 0.08 ? q / 0.08 : 1) * Math.pow(1 - q, 1.6) * (i === 0 ? 0.75 : 0.45)
+          g.strokeStyle = i === 0 ? `rgba(255,222,186,${a})` : `rgba(242,160,80,${a})`
+          g.lineWidth = Math.max(0.6, 1.4 - q * 0.8) * px
+          g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke()
+        }
+      } else {
+        // impulso: solo un bagliore caldo brevissimo sul disco (l'impulso in volo non si vede; l'azzurro è lontano, nel campo)
+        const l = 1 - e / DUR[2]
+        const rg = g.createRadialGradient(cx, cy, 0, cx, cy, rDisco * 0.7)
+        rg.addColorStop(0, `rgba(255,236,214,${0.6 * l * l})`)
+        rg.addColorStop(1, 'rgba(255,236,214,0)')
+        g.fillStyle = rg
+        g.beginPath(); g.arc(cx, cy, rDisco * 0.7, 0, Math.PI * 2); g.fill()
+      }
+    }
+    g.globalCompositeOperation = 'source-over'
+    s.giro = requestAnimationFrame(disegna)
+  }
+
+  /* ---------- Campo ASCII: misure (solo al cambio di dimensione o di carattere) ---------- */
+  const prepara = () => {
+    const c = campoTela.current, C = campo.current, el = sez.current
+    if (!c || !el) return false
+    const W = c.clientWidth, H = c.clientHeight
+    if (!W || !H) return false
+    const stretto = telefono || innerWidth < 820
+    const dpr = Math.min(devicePixelRatio || 1, stretto ? 1 : 1.5)
+    c.width = Math.round(W * dpr)
+    c.height = Math.round(H * dpr)
+    const g = c.getContext('2d')
+    if (!g) return false
+    const fam = getComputedStyle(el).getPropertyValue('--mono').trim() || 'monospace'
+    const max = stretto ? MAX_CELLE_TEL : MAX_CELLE
+    // passo della cella scelto per stare sotto il tetto di celle; poi si misura l'avanzamento vero del carattere
+    let prova = Math.max(stretto ? 10 : 9, Math.sqrt((W * H) / (max * 1.7)))
+    let cw = prova, ch = 0, cols = 0, rows = 0, font = ''
+    for (let k = 0; k < 10; k++) {
+      font = `500 ${(prova / 0.6).toFixed(2)}px ${fam}`
+      g.font = font
+      cw = g.measureText('M').width || prova
+      ch = cw * 1.7
+      cols = Math.ceil(W / cw); rows = Math.ceil(H / ch)
+      if (cols * rows <= max) break
+      prova *= 1.06
+    }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0)
+    g.font = font
+    g.textBaseline = 'middle'
+    g.textAlign = 'left'
+    const seme = new Float32Array(cols * rows)
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) seme[j * cols + i] = hash(i + 11, j + 7)
+    Object.assign(C, {
+      g, W, H, cw, ch, cols, rows, stretto, seme,
+      file: [0, 1, 2, 3, 4, 5].map(() => new Uint16Array(cols)), cambia: false, tTesto: -1e9,
+    })
+    return true
+  }
+
+  /* dove sta il blocco di testo: lì sotto il campo si dirada */
+  const misuraTesto = (ora: number) => {
+    const C = campo.current
+    const T = sez.current?.querySelector<HTMLElement>('.b-testo2'), c = campoTela.current
+    C.tTesto = ora
+    if (!T || !c) return
+    const R = T.getBoundingClientRect(), Q = c.getBoundingClientRect()
+    C.tx0 = R.left - Q.left - 16; C.tx1 = R.right - Q.left + 16
+    C.ty0 = R.top - Q.top - 16; C.ty1 = R.bottom - Q.top + 16
+  }
+
+  /* ---------- Campo ASCII: un fotogramma ---------- */
+  const disegnaCampo = () => {
+    const s = stato.current, C = campo.current
+    C.giro = 0
+    const t = s.t
+    if (fermo || !s.visibile || t < CAMPO_DA || t > CAMPO_A) {
+      if (C.sporco && C.g) { C.g.clearRect(0, 0, C.W, C.H); C.sporco = false }
+      return
+    }
+    C.giro = requestAnimationFrame(disegnaCampo)
+    const ora = performance.now()
+    // a pieno ritmo solo mentre si scorre o durante un evento; altrimenti al massimo 30 volte al secondo
+    const vivace = ora - s.tScroll < 300 || ora - s.tEvento < 1400
+    if (!vivace && ora - C.ultimo < 32) return
+    C.ultimo = ora
+    if (C.cambia && !prepara()) return
+    if (ora - C.tTesto > 250) misuraTesto(ora)
+    const g = C.g
+    if (!g) return
+    const { W, H, cw, ch, cols, rows, stretto, seme, file, pieno } = C
+    g.clearRect(0, 0, W, H)
+    C.sporco = true
+
+    // dove sta il disco: stesse regole del CSS di .b-mano (salita con --m)
+    const m = dolce(tratto(t, 0.2, 0.3)), sc = 0.72 + 0.28 * m
+    const S = (stretto ? Math.min(1.18 * W, 0.64 * H) : Math.min(0.92 * H, 0.62 * W)) * sc
+    const cx = (stretto ? 0.5 : 0.7) * W
+    const cy = (stretto ? 0.66 : 0.53) * H + (1 - m) * 0.75 * H
+    const Rmax = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) * 1.02
+    const r0 = 0.09 * S, diag = Math.hypot(W, H)
+
+    // pesi delle figure: ognuna resta accesa finché il quadrato del logo non la sostituisce
+    const w0 = 1 - dolce(tratto(t, 0.31, 0.34))
+    const via1 = dolce(tratto(t, PASSAGGI[0] - 0.015, PASSAGGI[0] + 0.015))
+    const via2 = dolce(tratto(t, PASSAGGI[1] - 0.015, PASSAGGI[1] + 0.015))
+    const w1 = (1 - w0) * (1 - via1), w2 = via1 * (1 - via2), w3 = via2
+    const p1 = tratto(t, 0.32, 0.41)                                  // la corrente arriva e passa
+    const p2 = tratto(t, 0.485, 0.57)                                 // il fronte attraversa lo schermo
+    const p3 = tratto(t, 0.61, 0.73)                                  // raccolta, lampo, anello
+    const calmo2 = tratto(t, 0.56, 0.585), calmo3 = tratto(t, 0.725, 0.75)   // poi la forma calma, a intervalli
+    const c2 = (ora / 1700) % 1, c3 = (ora / 2400) % 1
+    const kBase = 0.55 + 0.45 * w0
+    const ys = ((ora * 0.00008) % 1) * H              // linea di scansione della griglia a riposo
+
+    // Scarica: ramo d'ingresso sull'avambraccio (dal basso), ramo d'uscita stretto verso fuori campo
+    const usaLinee = w1 > 0 || w2 > 0
+    const [ax, ay] = stretto ? unita(-0.3, 0.95) : unita(-0.375, 0.927)
+    const [bx, by] = stretto ? unita(0.5, -0.87) : unita(-0.75, -0.66)
+    const hwA = 0.13 * S, NA = 3, NB = 2
+    const thA = 0.5 * (cw * Math.abs(ay) + ch * Math.abs(ax))
+    const thB = 0.5 * (cw * Math.abs(by) + ch * Math.abs(bx))
+    const Lin = Math.max(ch, (H - cy) / ay), Lout = diag * 0.6
+    const sig = dolce(p1) * 1.1 * (Lin + Lout) - Lin  // la corrente avanza con lo scorrimento
+    const passo = 0.45 * S, baseL = 0.3 + 0.15 * p1, testa = 2 * cw
+
+    // Colpisce: raggio del fronte guidato dallo scorrimento (serve anche a spazzare le linee)
+    const rC = r0 + (Rmax - r0) * (1 - (1 - p2) * (1 - p2))
+    const eC = ora - s.tColpo, eco = eC < 900                       // eco ASCII del colpo sul disco
+    const rEco = r0 + (eC / 900) * 0.75 * Rmax, aEco = 0.55 * (1 - eC / 900)
+    const spinta = eC < 900 ? 1 + 0.3 * Math.exp(-eC / 300) : 1
+
+    // Accende l'aria: un punto libero lontano dal palmo
+    const gx = (stretto ? 0.3 : 0.45) * W, gy = (stretto ? 0.5 : 0.24) * H
+    const rg = 3.2 * ch, Rg = 0.26 * Math.min(W, H)
+
+    // passaggio: il quadrato del logo attraversa lo schermo in diagonale lieve e lascia una scia
+    const q = tratto(t, PASSAGGI[0] - 0.03, PASSAGGI[0] + 0.03) || 0
+    const q2 = tratto(t, PASSAGGI[1] - 0.03, PASSAGGI[1] + 0.03)
+    const qq = q > 0 && q < 1 ? q : q2 > 0 && q2 < 1 ? q2 : -1
+    const lato = stretto ? 0.42 * W : 0.34 * H
+    const Xq = -lato + qq * (W + 2 * lato)
+    const yq0 = (stretto ? 0.5 : 0.62) * H, pend = stretto ? 0 : -0.24 * H / W
+    const Yq = yq0 + pend * Xq
+    const { logoA, logoW } = C
+
+    const { tx0, tx1, ty0, ty1 } = C
+    for (let j = 0; j < rows; j++) {
+      const y = (j + 0.5) * ch, dy = y - cy
+      for (let b = 0; b < 6; b++) { file[b].fill(32); pieno[b] = 0 }
+      const ry = y < ty0 ? ty0 - y : y > ty1 ? y - ty1 : 0
+      const scan = Math.abs(y - ys) < ch * 2.5
+      for (let i = 0; i < cols; i++) {
+        const x = (i + 0.5) * cw, dx = x - cx
+        const sd = seme[j * cols + i]
+        // griglia di misura a riposo: punti radi, una scansione lenta
+        let I = i % 4 === 0 && j % 3 === 0 ? (0.12 + (scan ? 0.14 : 0)) * kBase : 0
+        let acc = 0
+
+        // linee della scarica (servono anche al colpo, che le spazza)
+        let Lf = 0
+        if (usaLinee) {
+          const ta = dx * ax + dy * ay
+          if (ta > 0) {
+            const nu = (dx * ay - dy * ax) / hwA
+            if (nu > -1.2 && nu < 1.2) {
+              const k = Math.round(nu * NA)
+              Lf = filo(-ta, (Math.abs(nu * NA - k) * hwA) / NA, thA, sig, testa, ora, passo, baseL)
+            }
+          }
+          const tb = dx * bx + dy * by
+          if (tb > 0) {
+            const hw = 0.1 * S * Math.exp(-tb / (0.3 * S)) + 2.2 * ch
+            const nu = (dx * by - dy * bx) / hw
+            if (nu > -1.2 && nu < 1.2) {
+              const k = Math.round(nu * NB)
+              const v = filo(tb, (Math.abs(nu * NB - k) * hw) / NB, thB, sig, testa, ora, passo, baseL + 0.08)
+              if (v > Lf) Lf = v
+            }
+          }
+          if (w1 > 0 && w1 * Lf > I) { I = w1 * Lf; acc = Lf > 0.94 ? 2 : 0 }
+        }
+
+        let rho = -1
+        if (w2 > 0 || eco) rho = Math.sqrt(dx * dx + dy * dy)
+
+        // fronte d'urto, poi fronti calmi a intervalli
+        if (w2 > 0) {
+          let I2 = urto(rho, sd, p2, r0, Rmax, cw, ora) * (1 - calmo2), a2 = ACC
+          if (calmo2 > 0) {
+            const v = urto(rho, sd, c2, r0, Rmax, cw, ora) * 0.75 * calmo2
+            if (v > I2) { I2 = v; a2 = ACC === 3 ? 3 : 0 }
+          }
+          const lin = Lf * (rho > rC ? 0.55 : 0.06)                    // le linee resistono solo davanti al fronte
+          if (lin > I2) { I2 = lin; a2 = 0 }
+          if (w2 * I2 > I) { I = w2 * I2; acc = a2 }
+        }
+
+        // globo di plasma e anello d'urto, poi globi più piccoli a intervalli
+        if (w3 > 0) {
+          const ex = x - gx, ey = y - gy
+          const dG = Math.sqrt(ex * ex + ey * ey)
+          let I3 = 0, a3 = 0
+          if (calmo3 < 1) { I3 = plasma(dG, sd, p3, rg, Rg, diag, cw) * (1 - calmo3); a3 = ACC }
+          if (calmo3 > 0) {
+            const v = plasma(dG, sd, c3, rg * 0.8, Rg * 0.7, diag * 0.5, cw) * 0.7 * calmo3
+            if (v > I3) { I3 = v; a3 = ACC }
+          }
+          if (w3 * I3 > I) { I = w3 * I3; acc = a3 }
+        }
+
+        // eco del colpo: un anello rapido che parte dal disco
+        if (eco) {
+          const dp = rho - rEco
+          if (dp > -3 * cw && dp < 3 * cw) {
+            const v = aEco * Math.exp(-(dp * dp) / (4 * cw * cw))
+            if (v > I) { I = v; acc = v > 0.4 ? 2 : 0 }
+          }
+        }
+
+        // passaggio: quadrato del logo e scia che si disfa dietro di lui
+        if (qq >= 0) {
+          const fy = y - (yq0 + pend * x)
+          if (fy > -lato / 2 && fy < lato / 2) {
+            const ux = (x - Xq) / lato + 0.5, uy = (y - Yq) / lato + 0.5
+            if (ux >= 0 && ux < 1 && uy >= 0 && uy < 1) {
+              let al = 1, bi = 0
+              if (logoA && logoW) { const k = ((uy * LG) | 0) * LG + ((ux * LG) | 0); al = logoA[k]; bi = logoW[k] }
+              if (al > 0.5) {
+                if (bi > 0.6) { I = 1; acc = 2 } else { I = 0.36 + 0.06 * sd; acc = 0 }
+              } else if (al > 0.15) { I = 0.6; acc = 0 }
+            } else if (ux < 0) {
+              const e = Math.exp((ux * lato) / (0.22 * W))
+              if (sd < e * 0.9) { const v = 0.5 * e * (0.6 + 0.4 * sd); if (v > I) { I = v; acc = 0 } }
+            }
+          }
+        }
+
+        if (I < 0.06) continue
+        I *= spinta
+        // sotto il testo il campo si dirada e perde gli accenti
+        const rx = x < tx0 ? tx0 - x : x > tx1 ? x - tx1 : 0
+        const dd = rx > ry ? rx : ry
+        if (dd < 40) { I *= 0.22 + (0.78 * dd) / 40; acc = 0 }
+        let idx = (I * 10 + (sd - 0.5) * 0.8) | 0
+        if (idx <= 0) continue
+        if (idx > 10) idx = 10
+        const b = acc || (I < 0.45 ? 0 : 1)
+        file[b][i] = CODICI[idx]
+        pieno[b] = 1
+      }
+      // una fillText per riga e per colore
+      for (let b = 0; b < 6; b++) {
+        if (!pieno[b]) continue
+        g.fillStyle = COLORI[b]
+        g.fillText(String.fromCharCode.apply(null, file[b] as unknown as number[]), 0, y)
+      }
+    }
+  }
+
+  const avviaCampo = () => {
+    const C = campo.current
+    if (fermo || C.giro) return
+    C.giro = requestAnimationFrame(disegnaCampo)
+  }
+
+  /* Un evento sul disco: lampo sulla tela piccola, piccolo rinculo della mano, eco nel campo. */
+  const evento = (tipo: number) => {
+    const s = stato.current
+    const ora = performance.now()
+    s.eventi.push({ t0: ora, tipo })
+    s.tEvento = ora
+    if (tipo === 1) s.tColpo = ora
+    if (!s.giro) s.giro = requestAnimationFrame(disegna)
+    if (tipo === 1) scossa.current?.animate(
+      [{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(0,-0.6%,0)' }, { transform: 'translate3d(0,0.25%,0)' }, { transform: 'translate3d(0,0,0)' }],
+      { duration: 360, easing: 'cubic-bezier(.2,.8,.2,1)' }
+    )
+    avviaCampo()
+  }
+
+  /* Misure delle tele, visibilità della sezione, pulizia. */
+  useEffect(() => {
+    if (fermo) return
+    const c = tela.current, cc = campoTela.current, el = sez.current
+    const s = stato.current, C = campo.current
+    const ro = new ResizeObserver(() => {
+      if (c) {
+        const dpr = Math.min(devicePixelRatio || 1, telefono ? 1 : 1.5)
+        c.width = Math.round(c.clientWidth * dpr)
+        c.height = Math.round(c.clientHeight * dpr)
+      }
+      C.cambia = true
+    })
+    if (c) ro.observe(c)
+    if (cc) ro.observe(cc)
+    const io = new IntersectionObserver(([e]) => {
+      s.visibile = e.isIntersecting
+      if (s.visibile && s.t >= CAMPO_DA && s.t <= CAMPO_A) avviaCampo()
+    })
+    if (el) io.observe(el)
+    let vivo = true
+    document.fonts?.ready.then(() => { if (vivo) C.cambia = true })
+    campionaLogo((a, w) => { if (vivo) { C.logoA = a; C.logoW = w } })
+    return () => {
+      vivo = false
+      ro.disconnect(); io.disconnect()
+      if (s.giro) cancelAnimationFrame(s.giro)
+      if (C.giro) cancelAnimationFrame(C.giro)
+      s.giro = 0; C.giro = 0
+      s.attese.forEach(clearTimeout)
+      s.attese = []
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useAvanza(sez, 'scena', (t, el) => {
+    if (fermo) return
+    const s = stato.current
+    s.t = t
+    s.tScroll = performance.now()
+    const v = (nome: string, x: number) => el.style.setProperty(nome, x.toFixed(4))
+
+    // Tempo 1: il braccio
+    v('--a', dolce(tratto(t, 0, 0.07)))           // ingresso di lato
+    v('--an', dolce(tratto(t, 0.042, 0.098)))     // anelli sui motori
+    v('--et', dolce(tratto(t, 0.077, 0.133)))     // etichette
+    v('--f', dolce(tratto(t, 0.05, 0.155)))       // le due metà della frase si incontrano
+    v('--x', dolce(tratto(t, 0.19, 0.25)))        // il braccio esce
+    // Tempo 2: la mano
+    v('--m', dolce(tratto(t, 0.2, 0.3)))          // la mano sale
+    v('--h', dolce(tratto(t, 0.27, 0.32)))        // testo del propulsore
+    // Tempo 3: il buio e la frase di chiusura
+    v('--b', dolce(tratto(t, BUIO, 0.84)))
+    v('--k1', dolce(tratto(t, 0.82, 0.87)))
+    v('--k2', dolce(tratto(t, 0.87, 0.93)))
+
+    // eventi: si contano le soglie attraversate; si scatta solo andando avanti e solo dentro il tempo della mano
+    const n = SOGLIE.filter(x => t >= x).length
+    if (n !== s.n) {
+      const prima = s.n
+      s.n = n
+      el.dataset.n = String(n)
+      if (n > prima && t < BUIO) {
+        for (let i = prima; i < n; i++) {
+          if (i === prima) evento(i)
+          else { const k = i; s.attese.push(window.setTimeout(() => evento(k), (i - prima) * 200)) }
+        }
+      }
+    }
+    if (s.visibile && t >= CAMPO_DA && t <= CAMPO_A) avviaCampo()
+  })
+
+  return (
+    <section ref={sez} className={'s-braccia' + (fermo ? ' is-fermo' : '')} id="braccia" data-n={fermo ? 3 : 0} aria-labelledby="braccia-titolo">
+      <h2 id="braccia-titolo" className="solo-lettori">Braccia e propulsore principale</h2>
+      <div className="b-palco">
+
+        {/* Tempo 1: il braccio */}
+        <div className="b-quadro b-q1">
+          <p className="eyebrow b-sopra">Braccia</p>
+          <figure className="b-fig b-braccio">
+            <img src={img('braccio')} width={864} height={1152} loading="lazy" decoding="async"
+              alt="Il braccio dell'armatura di profilo, con i motori alla spalla e al gomito e le griglie sull'avambraccio" />
+            <span className="b-anello b-spalla" aria-hidden="true"><i /><i /></span>
+            <span className="b-anello b-gomito" aria-hidden="true"><i /><i /></span>
+            {VOCI.map((v, k) => (
+              <Voce key={k} scena={sez} vita={VITA(k)} x={v.x} y={v.y} lato={v.lato} lungo={v.lungo}
+                nome={v.nome} nota={v.nota} evita=".b-testo1" />
+            ))}
+          </figure>
+          <div className="b-testo1">
+            <p className="b-frase">
+              <span className="b-meta b-meta-a">Non sollevano al posto tuo:</span>{' '}
+              <span className="b-meta b-meta-b">sollevano con te.</span>
+            </p>
+            <p className="b-nota">Un motore alla spalla, uno al gomito. Un condotto fino al palmo.</p>
+          </div>
+        </div>
+
+        {/* Tempo 2: la mano, con il campo ASCII sopra la foto e sotto i testi */}
+        <div className="b-quadro b-q2">
+          <div className="b-mano">
+            <div className="b-scossa" ref={scossa}>
+              <img src={img('propulsore')} width={1024} height={1024} loading="lazy" decoding="async"
+                alt="La mano dell'armatura aperta, palmo in vista, con il propulsore principale a disco al centro" />
+              <canvas ref={tela} className="b-tela" aria-hidden="true" />
+            </div>
+          </div>
+          {!fermo && <canvas ref={campoTela} className="b-campo" aria-hidden="true" />}
+          <div className="b-testo2">
+            <p className="eyebrow">Attacco</p>
+            <p className="b-titolo2">Nel palmo. Il propulsore principale.</p>
+            <p className="b-corpo">Non serve a volare. Serve a colpire.</p>
+            <ol className="b-verbi">
+              {VERBI.map(x => (
+                <li key={x.v}><span className="b-verbo">{x.v}</span><span className="b-vnota">{x.nota}</span></li>
+              ))}
+            </ol>
+          </div>
+        </div>
+
+        {/* Tempo 3: il buio */}
+        <div className="b-nero" aria-hidden="true" />
+        <div className="b-quadro b-q3">
+          <p className="b-chiave">
+            <span className="b-k b-k1">Quello che la tuta accumula,</span>{' '}
+            <span className="b-k b-k2">il palmo lo restituisce.</span>
+          </p>
+        </div>
+
+      </div>
+    </section>
+  )
+}

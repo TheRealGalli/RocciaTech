@@ -1,0 +1,179 @@
+/* Dentro l'elmo, variante B: il mondo in ASCII.
+   Variabili scritte da HudB.tsx: --t avanzamento · --v visiera chiusa (0..1) · --scena telecamere accese · --hud interfaccia.
+   data-fase sulla sezione: intro, buio, accende, cammina, riconosce, minaccia, prevede, scarto, esce. */
+
+.p-hudb{
+  --t:0; --v:0; --scena:0; --hud:0;
+  --hr:#ff3b2f; --hr2:#ff3b2f99; --hr3:#ff3b2f40; --amb:var(--anima);
+  position:relative; height:600vh; background:#030202; color:var(--ink);
+}
+.p-hudb-scena{position:sticky; top:0; height:100svh; overflow:hidden; background:#030202; isolation:isolate}
+
+/* --- la visiera: due palpebre scure che si incontrano sulla linea rossa */
+.p-hudb-palp{position:absolute; left:-2%; right:-2%; height:51%; z-index:1; pointer-events:none; will-change:transform;
+  background:
+    repeating-linear-gradient(90deg,#ffffff05 0 1px,transparent 1px 7px),
+    linear-gradient(var(--dir,180deg),#020101 0%,#0e0907 70%,#1a0f0b 100%)}
+.p-hudb-su{top:0; transform:translateY(calc((var(--v) - 1) * 101%))}
+.p-hudb-giu{bottom:0; --dir:0deg; transform:translateY(calc((1 - var(--v)) * 101%))}
+.p-hudb-palp::after{content:""; position:absolute; left:0; right:0; height:1px; background:#ff3b2f55}
+.p-hudb-su::after{bottom:0}
+.p-hudb-giu::after{top:0}
+/* la linea rossa: si accende quando la visiera è chiusa, si spegne quando arriva la vista */
+.p-hudb-giu::before{content:""; position:absolute; left:8%; right:8%; top:-1px; height:2px; background:var(--hr);
+  box-shadow:0 0 18px 3px #ff2a2a99, 0 0 60px 8px #ff2a2a33;
+  opacity:calc(clamp(0, (var(--v) - .9) * 10, 1) * (1 - var(--scena)))}
+
+/* --- avvio delle telecamere, nel buio */
+.p-hudb-avvio{position:absolute; z-index:2; left:50%; top:50%; transform:translate(-50%, calc(-50% - 42px)); margin:0; padding:0; list-style:none;
+  display:grid; gap:10px; text-align:center; font:500 12px/1.4 var(--mono); letter-spacing:.24em; text-transform:uppercase; color:var(--hr);
+  text-shadow:0 0 10px #ff2a2a88; pointer-events:none}
+.p-hudb-avvio li{opacity:calc(clamp(0, (var(--t) - var(--a)) * 90, 1) * clamp(0, (.168 - var(--t)) * 60, 1))}
+.p-hudb-avvio b{font-weight:500; color:var(--amb)}
+
+/* --- il mondo in caratteri */
+.p-hudb-mondo{position:absolute; inset:0; z-index:3; width:100%; height:100%; display:block; opacity:var(--scena); pointer-events:none}
+.p-hudb-vetro{position:absolute; inset:0; z-index:4; pointer-events:none; opacity:var(--scena);
+  background:
+    repeating-linear-gradient(transparent 0 2px,#0000004d 2px 3px),
+    radial-gradient(ellipse 78% 72% at 50% 52%,transparent 58%,#000000b3 92%,#000 100%)}
+.p-hudb-vetro::before{content:""; position:absolute; inset:3.5vh 2.5vw; border-radius:42% 42% 30% 30% / 18% 18% 14% 14%;
+  box-shadow:inset 0 0 0 1px #ff3b2f1f, inset 0 0 80px #ff2a2a14}
+
+/* --- interfaccia */
+.p-hudb-hud{position:absolute; inset:0; z-index:5; pointer-events:none; opacity:var(--hud);
+  font:500 11px/1.3 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--hr); text-shadow:0 0 8px #ff2a2a66}
+.p-hudb-hudin{position:absolute; inset:0; will-change:transform}
+.p-hudb.is-scossa .p-hudb-hud{animation:p-hudb-scossa .5s cubic-bezier(.2,.8,.2,1)}
+.p-hudb.is-scossa .p-hudb-mondo{animation:p-hudb-scossa .5s cubic-bezier(.2,.8,.2,1) reverse}
+@keyframes p-hudb-scossa{0%{translate:0 0}18%{translate:16px 1px}40%{translate:-9px -1px}65%{translate:4px 0}100%{translate:0 0}}
+
+/* bussola a nastro */
+.p-hudb-bussola{position:absolute; top:calc(51px + 2.6vh); left:50%; width:min(560px,78vw); height:30px; transform:translateX(-50%); overflow:hidden;
+  border-bottom:1px solid var(--hr2);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent); mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent)}
+.p-hudb-nastro{position:absolute; left:50%; top:5px; display:flex; white-space:nowrap; will-change:transform}
+.p-hudb-nastro span{flex:none; width:56px; margin-left:-28px; margin-right:28px; text-align:center; color:var(--hr2); font-size:10px}
+.p-hudb-nastro .p-hudb-card{color:var(--hr); font-size:12px}
+.p-hudb-bussola>i{position:absolute; left:50%; bottom:0; width:1px; height:10px; background:var(--amb); box-shadow:0 0 6px var(--amb)}
+
+.p-hudb-cam{position:absolute; top:calc(51px + 2.6vh + 40px); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px;
+  font-size:9.5px; letter-spacing:.22em; color:var(--hr2); white-space:nowrap}
+.p-hudb-cam b{display:flex; gap:4px}
+.p-hudb-cam i{width:6px; height:6px; border-radius:50%; background:var(--hr); box-shadow:0 0 6px var(--hr)}
+
+/* mirino */
+.p-hudb-mira{position:absolute; left:50%; top:50%; margin:-48px 0 0 -48px; overflow:visible}
+.p-hudb-mira circle,.p-hudb-mira path{fill:none; stroke:var(--hr); stroke-width:1.2; vector-effect:non-scaling-stroke; opacity:.75}
+.p-hudb-mira .p-hudb-punto{fill:var(--hr); stroke:none; opacity:1}
+
+/* dati ai bordi */
+.p-hudb-dati{position:absolute; bottom:5vh; display:grid; gap:14px; margin:0; min-width:160px}
+.p-hudb-sx{left:var(--pad)}
+.p-hudb-dx{right:var(--pad); text-align:right}
+.p-hudb-dati dt{font-size:9.5px; color:var(--hr2); letter-spacing:.22em}
+.p-hudb-dati dd{margin:4px 0 0; color:#ffb4a8; font-size:12px}
+.p-hudb-barre{display:flex; gap:3px}
+.p-hudb-barre s{display:block; width:9px; height:12px; background:var(--hr); box-shadow:0 0 6px #ff2a2a66; text-decoration:none}
+.p-hudb-barre s.off{background:var(--hr3); box-shadow:none}
+.p-hudb-tacche{display:flex; gap:16px}
+.p-hudb-tacche span{display:inline-flex; align-items:center; gap:3px; color:var(--hr2); font-size:9.5px}
+.p-hudb-tacche span b{display:block; width:3px; height:11px; margin-left:1px; background:var(--amb); box-shadow:0 0 5px #f28c2866; transition:opacity .3s, background-color .3s}
+.p-hudb[data-fase="scarto"] .p-hudb-tacche b.usa,
+.p-hudb[data-fase="esce"] .p-hudb-tacche b.usa{background:var(--hr3); box-shadow:none}
+.p-hudb-stato span{display:none}
+.p-hudb-stato span[data-s="calmo"]{display:inline}
+.p-hudb[data-fase="minaccia"] .p-hudb-stato span[data-s="calmo"],
+.p-hudb[data-fase="prevede"] .p-hudb-stato span[data-s="calmo"],
+.p-hudb[data-fase="scarto"] .p-hudb-stato span[data-s="calmo"]{display:none}
+.p-hudb[data-fase="minaccia"] .p-hudb-stato span[data-s="contatto"],
+.p-hudb[data-fase="prevede"] .p-hudb-stato span[data-s="contatto"]{display:inline; color:var(--hr)}
+.p-hudb[data-fase="scarto"] .p-hudb-stato span[data-s="anticipata"]{display:inline; color:var(--amb)}
+
+/* riquadri di tracciamento: angoli, nome, distanza in tacche (vicino / medio / lontano) */
+.p-hudb-box{position:absolute; left:0; top:0; width:0; height:0; --w:80; --h:80; opacity:0; transition:opacity .25s; will-change:transform}
+.p-hudb-box.on{opacity:1}
+.p-hudb-ang{position:absolute; left:0; top:0; display:block; transform-origin:calc(var(--w) * .5px) calc(var(--h) * .5px)}
+.p-hudb-box.on .p-hudb-ang{animation:p-hudb-aggancio .42s cubic-bezier(.2,.8,.2,1)}
+@keyframes p-hudb-aggancio{0%{scale:1.9; opacity:0}60%{opacity:1}100%{scale:1}}
+.p-hudb-ang i{position:absolute; left:0; top:0; width:12px; height:12px; border:1.5px solid currentColor}
+.p-hudb-ang i:nth-child(1){border-right:0; border-bottom:0}
+.p-hudb-ang i:nth-child(2){border-left:0; border-bottom:0; transform:translateX(calc(var(--w) * 1px - 12px))}
+.p-hudb-ang i:nth-child(3){border-right:0; border-top:0; transform:translateY(calc(var(--h) * 1px - 12px))}
+.p-hudb-ang i:nth-child(4){border-left:0; border-top:0; transform:translate(calc(var(--w) * 1px - 12px), calc(var(--h) * 1px - 12px))}
+.p-hudb-et{position:absolute; left:0; bottom:6px; white-space:nowrap; font-size:10.5px; letter-spacing:.2em}
+.p-hudb-di{position:absolute; left:0; top:0; display:flex; align-items:center; gap:3px; white-space:nowrap; transform:translateY(calc(var(--h) * 1px + 7px))}
+.p-hudb-di u{display:block; width:10px; height:4px; background:var(--hr3); text-decoration:none}
+.p-hudb-di em{margin-left:6px; font-style:normal; font-size:10px; color:var(--amb)}
+.p-hudb-box[data-d="lontano"] .p-hudb-di u:nth-child(1),
+.p-hudb-box[data-d="medio"] .p-hudb-di u:nth-child(-n+2),
+.p-hudb-box[data-d="vicino"] .p-hudb-di u{background:currentColor}
+.p-hudb-box-alleato{color:var(--amb); text-shadow:0 0 8px #f28c2866}
+.p-hudb-box-contatto .p-hudb-ang{animation:p-hudb-pulsa 1s steps(2) infinite}
+.p-hudb-box-contatto.on .p-hudb-ang{animation:p-hudb-aggancio .42s cubic-bezier(.2,.8,.2,1), p-hudb-pulsa .8s steps(2) .42s infinite}
+@keyframes p-hudb-pulsa{50%{opacity:.35}}
+
+/* linea di mira e spostamento previsto */
+.p-hudb-linea{position:absolute; inset:0; width:100%; height:100%; overflow:visible; opacity:0; transition:opacity .3s}
+.p-hudb-linea.on{opacity:1}
+.p-hudb-linea line{stroke:var(--hr); stroke-width:1.5; stroke-dasharray:7 6; animation:p-hudb-scorre .6s linear infinite}
+.p-hudb-linea circle{fill:none; stroke:var(--hr); stroke-width:1.2; opacity:.9}
+.p-hudb[data-fase="scarto"] .p-hudb-linea line{stroke:var(--hr2); animation:none}
+.p-hudb[data-fase="scarto"] .p-hudb-linea circle{stroke:var(--amb); stroke-dasharray:4 4}
+@keyframes p-hudb-scorre{to{stroke-dashoffset:-13}}
+
+.p-hudb-sposta,.p-hudb-avviso{position:absolute; left:50%; margin:0; white-space:nowrap; opacity:0; transition:opacity .25s}
+.p-hudb-sposta{top:calc(50% + 70px); transform:translateX(-50%); color:var(--amb); font-size:12px; letter-spacing:.24em}
+.p-hudb-sposta span{display:inline-block; animation:p-hudb-freccia .7s ease-in-out infinite alternate}
+@keyframes p-hudb-freccia{to{translate:-8px 0}}
+.p-hudb-avviso{top:calc(51px + 2.6vh + 72px); transform:translateX(-50%); padding:8px 16px; border:1px solid var(--amb); color:var(--amb);
+  font-size:13px; letter-spacing:.3em; text-shadow:0 0 10px #f28c2888; background:#0a0503b3}
+.p-hudb[data-fase="prevede"] .p-hudb-sposta{opacity:1}
+.p-hudb[data-fase="scarto"] .p-hudb-avviso{opacity:1}
+
+/* --- didascalie: una per fase, in basso al centro */
+.p-hudb-did{position:absolute; z-index:6; left:50%; bottom:calc(5vh + 104px); width:min(36ch, calc(100% - 2 * var(--pad))); transform:translateX(-50%);
+  display:grid; pointer-events:none}
+.p-hudb-did p{grid-area:1/1; margin:0; text-align:center; font:500 clamp(16px,1.35vw,19px)/1.45 var(--body); color:var(--ink);
+  text-shadow:0 0 14px #000, 0 0 4px #000; opacity:0; translate:0 10px; transition:opacity .45s var(--ease), translate .45s var(--ease)}
+.p-hudb[data-fase="accende"] .p-hudb-did p[data-f="accende"],
+.p-hudb[data-fase="cammina"] .p-hudb-did p[data-f="cammina"],
+.p-hudb[data-fase="riconosce"] .p-hudb-did p[data-f="riconosce"],
+.p-hudb[data-fase="minaccia"] .p-hudb-did p[data-f="minaccia"],
+.p-hudb[data-fase="prevede"] .p-hudb-did p[data-f="prevede"],
+.p-hudb[data-fase="scarto"] .p-hudb-did p[data-f="scarto"]{opacity:1; translate:0 0}
+
+/* --- testo d'ingresso e di uscita */
+.p-hudb-testo{position:absolute; z-index:7; left:var(--pad); top:calc(51px + 14vh); max-width:560px; pointer-events:none;
+  opacity:clamp(0, (.09 - var(--t)) * 28, 1); transform:translateY(calc(var(--t) * -420px))}
+.p-hudb-fine{position:absolute; z-index:7; left:var(--pad); right:var(--pad); bottom:12vh; text-align:center; pointer-events:none;
+  opacity:clamp(0, (var(--t) - .945) * 30, 1); transform:translateY(calc((1 - clamp(0, (var(--t) - .94) * 16.6, 1)) * 24px))}
+.p-hudb-fine .eyebrow{justify-content:center}
+
+/* --- telefono */
+@media (max-width:819px){
+  .p-hudb{height:450vh}
+  .p-hudb-hud{font-size:10px; letter-spacing:.12em}
+  .p-hudb-nastro span{width:44px; margin-left:-22px; margin-right:22px}
+  .p-hudb-cam{font-size:8.5px}
+  .p-hudb-mira{width:76px; height:76px; margin:-38px 0 0 -38px}
+  .p-hudb-dati{bottom:3vh; gap:9px; min-width:0}
+  .p-hudb-dati dd{font-size:11px}
+  .p-hudb-barre s{width:6px; height:10px}
+  .p-hudb-tacche{gap:10px}
+  .p-hudb-et{font-size:9.5px; letter-spacing:.14em}
+  .p-hudb-avviso{font-size:11px; letter-spacing:.2em; padding:7px 12px}
+  .p-hudb-did{bottom:calc(3vh + 120px)}
+  .p-hudb-testo{right:var(--pad); top:calc(51px + 10vh)}
+}
+.p-hudb.is-tocco{height:450vh}
+
+/* --- meno movimento: un fotogramma fisso, tutto leggibile */
+.p-hudb.is-fermo{height:auto; --v:0; --scena:1; --hud:1; --t:.56}
+.p-hudb.is-fermo .p-hudb-scena{position:relative}
+.p-hudb.is-fermo .p-hudb-palp,.p-hudb.is-fermo .p-hudb-avvio,.p-hudb.is-fermo .p-hudb-fine{display:none}
+.p-hudb.is-fermo .p-hudb-testo{opacity:1; transform:none; padding:18px 22px; background:#030202cc}
+.p-hudb.is-fermo *{animation:none !important; transition:none !important}
+@media (prefers-reduced-motion:reduce){
+  .p-hudb *{animation:none !important}
+}

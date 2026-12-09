@@ -1,0 +1,864 @@
+import { useEffect, useRef, useState } from 'react'
+import { useAvanza, tratto, dolce, lim, fermo, tocco, img } from '../roccia'
+import ShinyText from '../reactbits/ShinyText'
+import './nucleo.css'
+
+/* Il nucleo: il finale, il momento di onestà.
+   Scena ferma, tutta guidata dallo scorrimento e reversibile.
+   1. Buio: il busto emerge e lo zoom entra DENTRO la sede esagonale. Lo zoom non scala la foto nel DOM:
+      è disegnato in una tela 2D grande quanto lo schermo, ritagliando solo la parte di foto che serve (memoria costante).
+      Quando l'ingrandimento supera la qualità della foto, la foto si scioglie in caratteri ambra/rame
+      e passa all'esagono vettoriale. Dentro l'esagono il titolo in due tempi: «La sede c’è.» poi «Il nucleo no.»
+   2. La batteria: l'esagono si stringe al centro, il modulo entra e lo riempie di caratteri (tela 2D, un indicatore di carica).
+      I dati arrivano uno per volta, ognuno al suo posto attorno all'esagono, legati al bordo da un filo:
+      3,8 kWh (pieno) · camminare (la carica scende lentissima) · volare (la stessa carica brucia e cade in un lampo)
+      · colpi presi (impulsi sul bordo, un filo di carica che subito torna fuori).
+   3. «× 200» dentro la sede, poi le frasi finali; sull'ultima l'esagono prende un contorno ambra che pulsa una volta. */
+
+// Lunghezza della scena in "vh di scorrimento": la sezione è alta 820vh, si scorrono 720vh.
+// I tempi dello zoom sono gli stessi di prima, misurati in vh: la parte che piace resta identica.
+const V = 720
+const v = (x: number) => x / V
+type Tratto = [number, number]
+const tr = (a: number, b: number): Tratto => [v(a), v(b)]
+
+const T = {
+  emerge: tr(6, 27), centra: tr(15, 51), zoom: tr(15, 78), cambio: tr(64.5, 81),
+  tit1: v(84), tit2: v(100), titVia: tr(148, 162),
+  stringe: tr(150, 178), tela: tr(166, 184), entra: tr(170, 204), trama: tr(160, 196),
+  cammina: tr(262, 336), ricarica: tr(348, 362), lampo: v(372),
+  colpi: [v(446), v(458), v(470)], ritorno: tr(484, 500),
+  abbassa: tr(506, 520), x200: tr(518, 530), x200Via: tr(574, 586),
+  frasi: [v(588), v(622), v(656), v(690)], riempie: tr(656, 672), acceso: v(694),
+}
+
+/* I dati della batteria. Ognuno ha un lato (attorno all'esagono), un'altezza, un tempo d'ingresso e d'uscita;
+   la cifra si decifra da caratteri ASCII; le righe compaiono ciascuna al suo momento (lo spazio è già riservato: niente salti). */
+type Riga = { testo: string; da: number; nota?: boolean }
+type Dato = { lato: 'sx' | 'dx'; y: number; dentro: Tratto; fuori: Tratto; occhio: string; circa: boolean; cifra: string; cifraDa: number; righe: Riga[] }
+const DATI: Dato[] = [
+  {
+    lato: 'sx', y: 0.36, dentro: tr(188, 200), fuori: tr(244, 256),
+    occhio: 'Modulo di energia', circa: false, cifra: '3,8 kWh', cifraDa: v(190),
+    righe: [
+      { testo: 'Pieno, nella sede del petto.', da: v(198) },
+      { testo: 'celle a 380 Wh/kg · 10 kg', da: v(204), nota: true },
+    ],
+  },
+  {
+    lato: 'dx', y: 0.5, dentro: tr(256, 268), fuori: tr(336, 348),
+    occhio: 'Camminare · 0,5 kW', circa: true, cifra: '7 ore', cifraDa: v(260),
+    righe: [
+      { testo: 'di cammino per modulo.', da: v(268) },
+      { testo: 'Con le due batterie sulla schiena: tre moduli. Circa venti ore.', da: v(300) },
+    ],
+  },
+  {
+    lato: 'sx', y: 0.6, dentro: tr(348, 360), fuori: tr(420, 432),
+    occhio: 'Volare · circa 100 kW', circa: true, cifra: 'due minuti', cifraDa: T.lampo,
+    righe: [
+      { testo: 'e lo stesso modulo è vuoto.', da: v(382) },
+    ],
+  },
+  {
+    lato: 'dx', y: 0.42, dentro: tr(432, 444), fuori: tr(506, 518),
+    occhio: 'Colpi presi', circa: true, cifra: '120 joule', cifraDa: v(434),
+    righe: [
+      { testo: 'Tanto vale un pugno forte.', da: v(440) },
+      { testo: 'Un colpo preso rende poco: un quarto di secondo di cammino.', da: v(452) },
+      { testo: 'Non ricarica. Torna indietro dai palmi.', da: v(482) },
+    ],
+  },
+]
+
+const FRASI = [
+  'Il King non vende favole.',
+  'Il nucleo che colma quel salto ancora non esiste.',
+  'Per questo Fanteria 01 cammina. La sede tiene il modulo e aspetta.',
+  'Il giorno in cui il nucleo esisterà, il posto è già suo.',
+]
+
+// Posizione della sede nella foto `petto` (1024×1024), in frazioni del lato.
+const SEDE_Y = 0.388          // centro verticale della sede (il centro orizzontale è a metà)
+const SEDE_L = 0.19           // larghezza del vano (vertice-vertice, contatti compresi)
+const LATO = 1024             // lato della foto in pixel
+
+// Esagono a punte laterali (come nella foto), raggio 1 nel sistema dell'SVG.
+const R3 = Math.sqrt(3) / 2
+const vertici = (r: number) => Array.from({ length: 6 }, (_, k) => {
+  const a = (Math.PI / 3) * k
+  return `${(Math.cos(a) * r).toFixed(4)},${(Math.sin(a) * r).toFixed(4)}`
+}).join(' ')
+
+// I contatti di rame lungo il bordo interno: 10 sui lati piani (sopra e sotto), 7 su quelli obliqui.
+const CONTATTI = (() => {
+  const out: { x: number; y: number; a: number; i: number }[] = []
+  let i = 0
+  for (let k = 0; k < 6; k++) {
+    const a0 = (Math.PI / 3) * k, a1 = (Math.PI / 3) * (k + 1)
+    const n = k === 1 || k === 4 ? 10 : 7
+    const ang = (60 * k + 30)            // direzione radiale verso il centro del lato
+    for (let j = 0; j < n; j++) {
+      const f = 0.17 + (0.66 * j) / (n - 1)
+      const x = (Math.cos(a0) * (1 - f) + Math.cos(a1) * f) * 0.85
+      const y = (Math.sin(a0) * (1 - f) + Math.sin(a1) * f) * 0.85
+      out.push({ x, y, a: ang, i: i++ })
+    }
+  }
+  return out
+})()
+
+
+function Sede() {
+  return (
+    <svg className="sede-svg" viewBox="-1.08 -1.08 2.16 2.16" aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="nucleo-alone" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="0.035" />
+        </filter>
+        <radialGradient id="nucleo-pozzo" cx="0" cy="0" r="0.8" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#050505" />
+          <stop offset="1" stopColor="#0d0d0f" />
+        </radialGradient>
+      </defs>
+      <polygon points={vertici(1)} className="sede-cornice" />
+      <polygon points={vertici(0.93)} className="sede-bordo" />
+      <polygon points={vertici(0.79)} fill="url(#nucleo-pozzo)" className="sede-pozzo" />
+      <g className="sede-contatti">
+        {CONTATTI.map(c => (
+          <rect key={c.i} x={-0.04} y={-0.011} width={0.08} height={0.022} rx={0.004}
+            transform={`translate(${c.x.toFixed(4)} ${c.y.toFixed(4)}) rotate(${c.a})`}
+            style={{ animationDelay: `${((c.i * 7) % 23) * 0.17}s` }} />
+        ))}
+      </g>
+      <polygon points={vertici(1)} className="sede-alone" filter="url(#nucleo-alone)" />
+      <polygon points={vertici(1)} className="sede-orlo" />
+    </svg>
+  )
+}
+
+/* ---------- Zoom in tela 2D con resa ASCII ---------- */
+
+// Rampa dei caratteri dal più leggero al più pieno, e tinte dal rame scuro all'ambra chiara.
+const RAMPA = '.,:;-=+*#%@'
+const TINTE = ['#5c3315', '#97571f', '#d98430', '#ffc27a']
+// Tabelle per luminanza 0..255: carattere (con un po' di gamma, così le placche scure restano leggibili) e tinta.
+const GLIFO = Uint8Array.from({ length: 256 }, (_, l) => Math.min(RAMPA.length - 1, Math.floor(Math.pow(l / 255, 0.6) * RAMPA.length)))
+const TINTA = Uint8Array.from({ length: 256 }, (_, l) => (l < 40 ? 0 : l < 95 ? 1 : l < 170 ? 2 : 3))
+
+type Dati = { im: HTMLImageElement; N: number; lum: Uint8Array; rame: Uint8Array; bordo: Uint8Array; M: number }
+
+/* Una volta sola: luminanza, contatti di rame e mappa dei bordi della foto (per scegliere dove nascono i primi caratteri). */
+function preparaDati(im: HTMLImageElement): Dati {
+  const N = im.naturalWidth || LATO
+  const vuoto: Dati = { im, N, lum: new Uint8Array(0), rame: new Uint8Array(0), bordo: new Uint8Array(0), M: 0 }
+  const c = document.createElement('canvas'); c.width = c.height = N
+  const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return vuoto
+  g.drawImage(im, 0, 0, N, N)
+  let d: Uint8ClampedArray
+  try { d = g.getImageData(0, 0, N, N).data } catch { return vuoto }
+  c.width = c.height = 0                                   // libera subito la tela di appoggio
+  const lum = new Uint8Array(N * N), rame = new Uint8Array(N * N)
+  for (let i = 0, j = 0; i < N * N; i++, j += 4) {
+    const r = d[j], v = d[j + 1], b = d[j + 2], a = d[j + 3]
+    if (a < 40 || (r > 232 && v > 232 && b > 232)) continue  // trasparente o fondo chiaro: niente carattere
+    lum[i] = Math.max(1, Math.round((0.2126 * r + 0.7152 * v + 0.0722 * b) * a / 255))
+    if (r > 110 && r - b > 55 && r >= v) rame[i] = 1        // i contatti di rame
+  }
+  // Bordi (Sobel) su una copia a metà risoluzione: più morbidi e più leggeri.
+  const M = N >> 1, m = new Float32Array(M * M), bordo = new Uint8Array(M * M)
+  for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) {
+    const i = 2 * y * N + 2 * x
+    m[y * M + x] = (lum[i] + lum[i + 1] + lum[i + N] + lum[i + N + 1]) / 4
+  }
+  for (let y = 1; y < M - 1; y++) for (let x = 1; x < M - 1; x++) {
+    const i = y * M + x
+    const gx = m[i - M + 1] + 2 * m[i + 1] + m[i + M + 1] - m[i - M - 1] - 2 * m[i - 1] - m[i + M - 1]
+    const gy = m[i + M - 1] + 2 * m[i + M] + m[i + M + 1] - m[i - M - 1] - 2 * m[i - M] - m[i - M + 1]
+    bordo[i] = Math.min(255, Math.hypot(gx, gy) * 1.2)
+  }
+  return { im, N, lum, rame, bordo, M }
+}
+
+type Tela = {
+  dati: Dati | null; chiesto: boolean; pronta: boolean
+  W: number; H: number; dpr: number; cw: number; ch: number; cols: number; rows: number
+  atlante: HTMLCanvasElement | null; caso: Float32Array
+}
+
+/* Dimensiona la tela (densità massima 1.5) e prepara l'atlante dei caratteri: ogni carattere in ogni tinta,
+   disegnato una volta alla risoluzione dello schermo, così copiarlo costa poco e resta nitido. */
+function preparaTela(cv: HTMLCanvasElement, z: Tela) {
+  const { W, H } = z
+  if (!W || !H) return
+  const dpr = Math.min(devicePixelRatio || 1, 1.5)
+  const pw = Math.round(W * dpr), ph = Math.round(H * dpr)
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph }
+  const fs = W < 820 ? 11 : lim(W / 140, 12, 16)
+  const cw = Math.max(4, Math.round(fs * 0.62 * dpr)), ch = Math.max(6, Math.round(fs * 1.2 * dpr))
+  if (!z.atlante || cw !== z.cw || ch !== z.ch || dpr !== z.dpr) {
+    const a = z.atlante ?? document.createElement('canvas')
+    a.width = cw * RAMPA.length; a.height = ch * TINTE.length
+    const g = a.getContext('2d')
+    if (g) {
+      g.clearRect(0, 0, a.width, a.height)
+      g.font = `500 ${Math.round(fs * dpr)}px "JetBrains Mono", ui-monospace, monospace`
+      g.textAlign = 'center'; g.textBaseline = 'middle'
+      TINTE.forEach((col, r) => {
+        g.fillStyle = col
+        for (let k = 0; k < RAMPA.length; k++) g.fillText(RAMPA[k], k * cw + cw / 2, r * ch + ch / 2)
+      })
+    }
+    z.atlante = a
+  }
+  z.dpr = dpr; z.cw = cw; z.ch = ch
+  z.cols = Math.ceil(pw / cw); z.rows = Math.ceil(ph / ch)
+  if (z.caso.length !== z.cols * z.rows) {
+    let s = 11
+    z.caso = Float32Array.from({ length: z.cols * z.rows }, () => (s = (s * 16807) % 2147483647) / 2147483647)
+  }
+  z.pronta = true
+}
+
+/* Rilascia la memoria della tela quando lo zoom è finito (il resto della scena è vettoriale). */
+function liberaTela(cv: HTMLCanvasElement, z: Tela) {
+  if (!z.pronta) return
+  cv.width = 1; cv.height = 1
+  z.pronta = false
+}
+
+/* Un fotogramma dello zoom.
+   s: pixel CSS per pixel della foto; (X0, Y0): dove cade sullo schermo il centro della sede;
+   mix: quanta resa in caratteri (0..1); foto: opacità della foto sotto i caratteri. */
+function disegnaZoom(cv: HTMLCanvasElement, z: Tela, s: number, X0: number, Y0: number, mix: number, foto: number) {
+  const g = cv.getContext('2d'); if (!g) return
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.globalAlpha = 1
+  g.clearRect(0, 0, cv.width, cv.height)
+  const d = z.dati; if (!d) return
+  const { dpr, W, H } = z, N = d.N, s1 = s * LATO / N
+  const fx = N / 2, fy = SEDE_Y * N
+
+  // 1. La foto: solo il ritaglio visibile, con lo smussamento migliore.
+  if (foto > 0.003) {
+    const sx0 = Math.max(0, fx - X0 / s1), sx1 = Math.min(N, fx + (W - X0) / s1)
+    const sy0 = Math.max(0, fy - Y0 / s1), sy1 = Math.min(N, fy + (H - Y0) / s1)
+    if (sx1 > sx0 && sy1 > sy0) {
+      g.globalAlpha = foto
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'
+      g.drawImage(d.im, sx0, sy0, sx1 - sx0, sy1 - sy0,
+        (X0 + (sx0 - fx) * s1) * dpr, (Y0 + (sy0 - fy) * s1) * dpr, (sx1 - sx0) * s1 * dpr, (sy1 - sy0) * s1 * dpr)
+    }
+  }
+
+  // 2. I caratteri: griglia fissa sullo schermo, ogni cella legge la foto sotto di sé.
+  //    Ogni cella ha una soglia: bassa sui bordi e sui contatti (compaiono per primi), alta sulle zone piatte.
+  if (mix > 0.004 && z.atlante && d.lum.length) {
+    const { cw, ch, cols, rows, atlante, caso } = z
+    const inv = 1 / (s1 * dpr), M = d.M, spinta = mix * 1.6
+    let ga = -1
+    for (let r = 0; r < rows; r++) {
+      const py = fy + ((r + 0.5) * ch - Y0 * dpr) * inv
+      if (py < 0 || py >= N) continue
+      const iy = py | 0, riga = iy * N, rigaB = (iy >> 1) * M
+      for (let c = 0; c < cols; c++) {
+        const px = fx + ((c + 0.5) * cw - X0 * dpr) * inv
+        if (px < 0 || px >= N) continue
+        const ix = px | 0, l = d.lum[riga + ix]
+        if (l < 16) continue
+        const ra = d.rame[riga + ix]
+        const soglia = 0.92 - (d.bordo[rigaB + (ix >> 1)] / 255) * 0.7 - ra * 0.45 + caso[r * cols + c] * 0.28
+        const a = (spinta - soglia) / 0.2
+        if (a <= 0) continue
+        const al = a >= 1 ? 1 : Math.round(a * 8) / 8
+        if (al !== ga) { g.globalAlpha = al; ga = al }
+        g.drawImage(atlante, GLIFO[l] * cw, (ra ? 3 : TINTA[l]) * ch, cw, ch, c * cw, r * ch, cw, ch)
+      }
+    }
+    g.globalAlpha = 1
+  }
+}
+
+
+/* Trama ASCII discreta: anelli esagonali di caratteri attorno alla sede (Hw: larghezza dell'esagono, cy: suo centro).
+   Disegnata una volta (e a ogni ridimensionamento), a densità 1, una fillText per riga e per intensità. */
+function disegnaTrama(cv: HTMLCanvasElement, Hw: number, cy: number) {
+  const W = cv.clientWidth, H = cv.clientHeight
+  if (!W || !H) return
+  cv.width = W; cv.height = H
+  const g = cv.getContext('2d'); if (!g) return
+  g.clearRect(0, 0, W, H)
+  const fs = W < 820 ? 11 : 13
+  g.font = `${fs}px "JetBrains Mono", ui-monospace, monospace`
+  g.textAlign = 'left'; g.textBaseline = 'middle'
+  const cw = g.measureText('0').width || fs * 0.6, ch = fs * 1.25
+  const cols = Math.floor(W / cw), R = Hw / 2, cx = W / 2
+  const segni = '01·:+=#/\\<>'
+  const LIV = 4
+  const righe = Array.from({ length: LIV }, () => new Array<string>(cols).fill(' '))
+  let s = 7
+  const caso = () => (s = (s * 16807) % 2147483647) / 2147483647
+  for (let y = ch / 2; y < H; y += ch) {
+    let usati = 0
+    for (let c = 0; c < cols; c++) {
+      const x = (c + 0.5) * cw
+      const dx = Math.abs(x - cx), dy = Math.abs(y - cy)
+      const r = Math.max(dy / R3, dx + dy / Math.sqrt(3)) / R      // "raggio" esagonale
+      if (r < 1.06) continue
+      const anello = (r - 1.06) / 0.2
+      const vicino = 1 - Math.min(1, Math.abs(anello - Math.round(anello)) * 3.2)
+      const p = vicino * Math.max(0, 1 - (r - 1) / 1.6)
+      if (caso() > p * 0.9) continue
+      const lv = Math.min(LIV - 1, Math.floor(p * LIV))
+      righe[lv][c] = segni[Math.floor(caso() * segni.length)]
+      usati |= 1 << lv
+    }
+    for (let lv = 0; lv < LIV; lv++) {
+      if (!(usati & (1 << lv))) continue
+      g.fillStyle = `rgba(242,140,40,${(0.08 + ((lv + 0.5) / LIV) * 0.22).toFixed(3)})`
+      g.fillText(righe[lv].join(''), 0, y)
+      righe[lv].fill(' ')
+    }
+  }
+}
+
+/* ---------- La carica: l'esagono come indicatore, fatto di caratteri (tela 2D) ----------
+   Una griglia fissa di celle copre il riquadro dell'esagono; si disegnano solo le celle interne al pozzo.
+   Ogni fotogramma riempie due tamponi (carattere e tono per cella), poi una fillText per riga e per tono. */
+
+// Toni: 0 puntini del vuoto, 1 rame scuro, 2 rame, 3 ambra, 4 ambra chiara, 5 incandescente
+const TONI = ['#2e1d12', '#6e3d17', '#b3681f', '#F28C28', '#ffc27a', '#fff3e0']
+const PIENO = '#%@*+=&'
+// Dove colpiscono gli impulsi (unità dell'esagono: vertici a raggio 1, y verso il basso)
+const IMPATTI: [number, number][] = [[-0.66, 0.12], [0.25, -0.62], [0.5, 0.36]]
+
+type Carica = {
+  dpr: number; fs: number; cw: number; ch: number; cols: number; rows: number; ox: number; oy: number
+  idx: Int32Array; X: Float32Array; Y: Float32Array; n: Float32Array; tb: Float32Array; riga: Int16Array; col: Int16Array
+  dentro: Uint8Array; Ymin: number; Ymax: number; chU: number; rigaMax: number; xFondo: number
+  gc: string[]; gt: Int8Array; linee: string[][]
+}
+type StatoCarica = { f: number; fDopo: number; seme: number; colpi: number[]; sl: number; via: number }
+
+function preparaCarica(cv: HTMLCanvasElement, Hw2: number): Carica | null {
+  const w = Hw2, h = Hw2 * R3
+  if (w < 20) return null
+  const dpr = Math.min(devicePixelRatio || 1, 1.5)
+  const pw = Math.round(w * dpr), ph = Math.round(h * dpr)
+  cv.width = pw; cv.height = ph
+  const g = cv.getContext('2d'); if (!g) return null
+  const fs = lim(Hw2 / 56, 10, 14) * dpr
+  g.font = `500 ${fs.toFixed(1)}px "JetBrains Mono", ui-monospace, monospace`
+  const cw = g.measureText('0').width || fs * 0.6
+  const ch = Math.round(fs * 1.18)
+  const cols = Math.floor(pw / cw), rows = Math.floor(ph / ch)
+  const ox = (pw - cols * cw) / 2, oy = (ph - rows * ch) / 2
+  const ud = (w / 2) * dpr                                         // pixel di tela per unità dell'esagono
+  const N = cols * rows
+  const dentro = new Uint8Array(N)
+  const lista: number[] = []
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = (ox + (c + 0.5) * cw) / ud - 1, y = (oy + (r + 0.5) * ch) / ud - R3
+    const hn = Math.max(Math.abs(y) / R3, Math.abs(x) + Math.abs(y) / Math.sqrt(3))
+    if (hn <= 0.74) { dentro[r * cols + c] = 1; lista.push(r * cols + c) }
+  }
+  const M = lista.length
+  const idx = Int32Array.from(lista)
+  const X = new Float32Array(M), Y = new Float32Array(M), n = new Float32Array(M), tb = new Float32Array(M)
+  const riga = new Int16Array(M), col = new Int16Array(M)
+  let s = 5, Ymin = 9, Ymax = -9, rigaMax = 0
+  for (let j = 0; j < M; j++) {
+    const r = Math.floor(idx[j] / cols), c = idx[j] % cols
+    riga[j] = r; col[j] = c
+    X[j] = (ox + (c + 0.5) * cw) / ud - 1; Y[j] = (oy + (r + 0.5) * ch) / ud - R3
+    n[j] = (s = (s * 16807) % 2147483647) / 2147483647
+    if (Y[j] < Ymin) Ymin = Y[j]
+    if (Y[j] > Ymax) { Ymax = Y[j]; rigaMax = r }
+  }
+  let xFondo = 0
+  for (let j = 0; j < M; j++) {
+    tb[j] = 0.03 + 0.55 * ((Y[j] - Ymin) / Math.max(Ymax - Ymin, 1e-3)) + 0.1 * n[j]   // quando brucia: dall'alto in basso
+    if (riga[j] === rigaMax) xFondo = Math.max(xFondo, Math.abs(X[j]))
+  }
+  return {
+    dpr, fs, cw, ch, cols, rows, ox, oy, idx, X, Y, n, tb, riga, col, dentro, Ymin, Ymax, chU: ch / ud, rigaMax, xFondo,
+    gc: new Array<string>(N).fill(' '), gt: new Int8Array(N),
+    linee: TONI.map(() => new Array<string>(cols).fill(' ')),
+  }
+}
+
+/* Un fotogramma della carica. tau: avanzamento del lampo (0 niente, 0..1 brucia, 1 bruciato). */
+function disegnaCarica(cv: HTMLCanvasElement, k: Carica, s: StatoCarica, tau: number) {
+  const g = cv.getContext('2d'); if (!g) return
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.clearRect(0, 0, cv.width, cv.height)
+  const { idx, X, Y, n, tb, riga, col, cols, rows, gc, gt, dentro } = k
+  gt.fill(-1)
+  const M = idx.length
+  const brucia = tau > 0 && tau < 1
+  const f = brucia ? 1 : tau >= 1 ? s.fDopo : s.f
+  const span = k.Ymax - k.Ymin + k.chU
+  const linea = k.Ymax + k.chU / 2 - f * span                      // sotto questa linea è pieno
+
+  // 1. Base: pieno sotto la linea (superficie ondulata, separatori delle celle), puntini nel vuoto
+  for (let j = 0; j < M; j++) {
+    const i = idx[j], c = col[j], y = Y[j]
+    let pieno = y > linea
+    if (brucia && tau >= tb[j]) pieno = false
+    if (!pieno) { if (((riga[j] + c) & 1) === 0) { gc[i] = '.'; gt[i] = 0 } continue }
+    const fondo = y - linea
+    if (!brucia && fondo < k.chU) { gc[i] = (c + s.seme) % 3 === 0 ? '~' : '='; gt[i] = 4; continue }
+    if (c % 8 === 0) { gc[i] = '|'; gt[i] = 1; continue }
+    const h = (n[j] * 977.3 + s.seme * (0.31 + n[j] * 0.4)) % 1
+    const q = 1 - (fondo / span) * 0.9 + (((n[j] * 53.7) % 1) - 0.5) * 0.5
+    gt[i] = q > 0.8 ? 4 : q > 0.45 ? 3 : q > 0.2 ? 2 : 1
+    gc[i] = PIENO[Math.floor(h * PIENO.length)]
+  }
+
+  // 2. Il lampo: ogni cella s'incendia al suo turno, poi cade e si spegne
+  if (brucia) {
+    for (let j = 0; j < M; j++) {
+      const a = tau - tb[j]
+      if (a < 0) continue
+      const i = idx[j]
+      if (a < 0.06) { gc[i] = n[j] < 0.5 ? '*' : '^'; gt[i] = 5; continue }
+      if (a >= 0.32) continue
+      const q = (a - 0.06) / 0.26
+      const r2 = riga[j] + Math.round(q * q * 9)
+      if (r2 >= rows) continue
+      const t2 = r2 * cols + col[j]
+      if (!dentro[t2] || gt[t2] > 0) continue
+      gc[t2] = q < 0.3 ? '\'' : q < 0.6 ? ',' : '.'
+      gt[t2] = q < 0.3 ? 4 : q < 0.6 ? 3 : q < 0.85 ? 2 : 1
+    }
+  }
+
+  // 3. I colpi: un'onda di caratteri che parte dal bordo e si spegne attraversando il pozzo
+  for (let h = 0; h < s.colpi.length; h++) {
+    const a = s.colpi[h]
+    if (a <= 0 || a >= 1) continue
+    const [px, py] = IMPATTI[h]
+    const R = 0.06 + a * 0.85, w = 0.035 + 0.035 * (1 - a), tono = a < 0.3 ? 5 : a < 0.65 ? 4 : 3
+    for (let j = 0; j < M; j++) {
+      const dx = X[j] - px, dy = Y[j] - py, d = Math.sqrt(dx * dx + dy * dy)
+      const i = idx[j]
+      if (d < 0.07 && a < 0.4) { gc[i] = '@'; gt[i] = 5 }
+      else if (Math.abs(d - R) < w) { gc[i] = a < 0.5 ? 'o' : '·'; gt[i] = tono }
+    }
+  }
+
+  // 4. Il filo di carica sul fondo: cresce coi colpi, poi esce di lato (torna ai palmi)
+  if (s.sl > 0) {
+    const passo = Math.round(s.via * cols * 0.5)
+    for (let j = 0; j < M; j++) {
+      if (riga[j] !== k.rigaMax) continue
+      const x = X[j]
+      if (Math.abs(x) > s.sl * k.xFondo + 1e-4) continue
+      if (s.via > 0) {
+        if (n[j] < s.via * 0.85) continue
+        const c2 = col[j] + (x < 0 ? -passo : passo)
+        if (c2 < 0 || c2 >= cols) continue
+        const t2 = riga[j] * cols + c2
+        if (!dentro[t2]) continue
+        gc[t2] = x < 0 ? '<' : '>'; gt[t2] = s.via < 0.4 ? 4 : s.via < 0.75 ? 3 : 2
+      } else { gc[idx[j]] = '='; gt[idx[j]] = 4 }
+    }
+  }
+
+  // 5. Una fillText per riga e per tono
+  g.font = `500 ${k.fs.toFixed(1)}px "JetBrains Mono", ui-monospace, monospace`
+  g.textAlign = 'left'; g.textBaseline = 'middle'
+  const L = k.linee
+  for (let r = 0; r < rows; r++) {
+    let usati = 0
+    const base = r * cols
+    for (let c = 0; c < cols; c++) {
+      const t = gt[base + c]
+      if (t < 0) continue
+      L[t][c] = gc[base + c]; usati |= 1 << t
+    }
+    if (!usati) continue
+    const y = k.oy + (r + 0.5) * k.ch
+    for (let t = 0; t < TONI.length; t++) {
+      if (!(usati & (1 << t))) continue
+      g.fillStyle = TONI[t]
+      g.fillText(L[t].join(''), k.ox, y)
+    }
+    for (let c = 0; c < cols; c++) { const t = gt[base + c]; if (t >= 0) L[t][c] = ' ' }
+  }
+}
+
+/* La cifra si decifra: compare da sinistra in caratteri ASCII, che si risolvono nel valore vero. */
+const SEGNI = '#%*+=-:/'
+function decifra(fin: string, p: number) {
+  if (p <= 0) return ''
+  if (p >= 1) return fin
+  const n = fin.length, vis = Math.ceil(n * Math.min(1, p * 1.7)), ok = Math.floor(n * lim((p - 0.3) / 0.7))
+  const sale = Math.floor(p * 24)
+  let s = ''
+  for (let i = 0; i < vis; i++) {
+    const c = fin[i]
+    s += i < ok || c === ' ' ? c : SEGNI[(i * 5 + sale * 3) % SEGNI.length]
+  }
+  return s
+}
+
+function Fermo() {
+  // Meno movimento: tutto leggibile, in elenco, senza animazioni.
+  return (
+    <section className="s-nucleo fermo" id="nucleo">
+      <div className="fermo-busto">
+        <img src={img('petto')} width={1024} height={1024} loading="lazy" decoding="async"
+          alt="Il busto dell’armatura: al centro del petto la sede esagonale vuota, con i contatti di rame sul bordo." />
+      </div>
+      <div className="fermo-testo">
+        <span className="eyebrow">Il nucleo</span>
+        <h2 className="h2">La sede c’è.<br />Il nucleo no.</h2>
+        <dl className="fermo-scheda">
+          {DATI.map((d, i) => (
+            <div key={i}>
+              <dt>{d.occhio}</dt>
+              <dd className="fermo-val">{d.circa ? 'circa ' : ''}{d.cifra}</dd>
+              {d.righe.map((r, j) => <dd key={j} className={r.nota ? 'fermo-nota' : 'fermo-desc'}>{r.testo}</dd>)}
+            </div>
+          ))}
+          <div>
+            <dt>Il salto che manca</dt>
+            <dd className="fermo-val fermo-x">× 200</dd>
+            <dd className="fermo-nota">da 0,5 kW a circa 100 kW</dd>
+          </div>
+        </dl>
+        {FRASI.map((f, i) => <p key={i} className={i === 3 ? 'lead ultima' : 'lead'}>{f}</p>)}
+      </div>
+    </section>
+  )
+}
+
+type Mis = { S: number; Hw: number; W: number; H: number; cy: number; Hw2: number; cy2: number; col: boolean }
+type RifDato = { box: HTMLDivElement | null; cifra: HTMLSpanElement | null; circa: HTMLSpanElement | null; righe: (HTMLElement | null)[]; filo: HTMLElement | null; txt: string }
+
+function Scena() {
+  const sez = useRef<HTMLElement>(null)
+  const palco = useRef<HTMLDivElement>(null)
+  const zoom = useRef<HTMLCanvasElement>(null)
+  const sede = useRef<HTMLDivElement>(null)
+  const carica = useRef<HTMLCanvasElement>(null)
+  const etichetta = useRef<HTMLSpanElement>(null)
+  const tit1 = useRef<HTMLSpanElement>(null)
+  const tit2 = useRef<HTMLSpanElement>(null)
+  const x200 = useRef<HTMLDivElement>(null)
+  const trama = useRef<HTMLCanvasElement>(null)
+  const frasi = useRef<(HTMLParagraphElement | null)[]>([])
+  const dati = useRef<RifDato[]>(DATI.map(() => ({ box: null, cifra: null, circa: null, righe: [], filo: null, txt: '\u0000' })))
+  const mis = useRef<Mis>({ S: 800, Hw: 900, W: 1200, H: 800, cy: 400, Hw2: 500, cy2: 400, col: false })
+  const st = useRef({ t: 0, acceso: false, luccica: false, carico: false, x: false })
+  const tela = useRef<Tela>({
+    dati: null, chiesto: false, pronta: false, W: 0, H: 0, dpr: 1, cw: 0, ch: 0, cols: 0, rows: 0,
+    atlante: null, caso: new Float32Array(0),
+  })
+  // La carica: griglia, stato voluto dallo scorrimento, firma dell'ultimo disegno, il lampo (breve animazione a tempo).
+  const car = useRef<{ k: Carica | null; s: StatoCarica; vis: boolean; firma: string }>({
+    k: null, s: { f: 0, fDopo: 0, seme: 0, colpi: [0, 0, 0], sl: 0, via: 0 }, vis: false, firma: '',
+  })
+  const lampo = useRef({ tau: 0, meta: 0, id: 0, prima: 0 })
+  // Lo scintillio di «× 200» (ShinyText ha un suo ciclo): acceso solo mentre il numero è in scena.
+  const [xVivo, setXVivo] = useState(false)
+
+  // Ridisegna la carica solo se è visibile e se qualcosa è cambiato.
+  const disegnaOra = () => {
+    const c = car.current, cv = carica.current
+    if (!cv || !c.vis) return
+    if (!c.k) { c.k = preparaCarica(cv, mis.current.Hw2); c.firma = ''; if (!c.k) return }   // la tela nasce solo quando serve
+    const s = c.s, tau = lampo.current.tau
+    const firma = `${s.f.toFixed(4)}|${s.fDopo.toFixed(4)}|${tau.toFixed(4)}|${s.seme}|${s.colpi.map(a => a.toFixed(3)).join(',')}|${s.sl.toFixed(3)}|${s.via.toFixed(3)}`
+    if (firma === c.firma) return
+    c.firma = firma
+    disegnaCarica(cv, c.k, s, tau)
+  }
+
+  // Il lampo del volo: 1,3 s per bruciare, 0,6 s per tornare pieno se si risale. Il ciclo si ferma da solo.
+  const passo = (ora: number) => {
+    const L = lampo.current
+    const dt = Math.min(0.05, (ora - L.prima) / 1000); L.prima = ora
+    L.tau = L.meta > L.tau ? Math.min(L.meta, L.tau + dt / 1.3) : Math.max(L.meta, L.tau - dt / 0.6)
+    disegnaOra()
+    L.id = L.tau !== L.meta ? requestAnimationFrame(passo) : 0
+  }
+  const avviaLampo = (meta: number, t: number) => {
+    const L = lampo.current
+    if (L.meta === meta) return
+    L.meta = meta
+    if (Math.abs(t - T.lampo) > 0.06) {                 // arrivati da lontano (salto, ricarica della pagina): niente animazione
+      if (L.id) cancelAnimationFrame(L.id)
+      L.id = 0; L.tau = meta; return
+    }
+    if (!L.id) { L.prima = performance.now(); L.id = requestAnimationFrame(passo) }
+  }
+  useEffect(() => () => { if (lampo.current.id) cancelAnimationFrame(lampo.current.id) }, [])
+
+  // Un aggiornamento della scena per un dato t. Usa solo riferimenti: la stessa funzione serve a useAvanza e al ridimensionamento.
+  const aggiorna = (t: number) => {
+    const { S, Hw, W, H, cy, Hw2, cy2, col } = mis.current
+    const s = st.current
+    s.t = t
+
+    // Tempo 1: emersione e zoom dentro la sede, disegnati nella tela (invariato)
+    const e = dolce(tratto(t, T.emerge[0], T.emerge[1]))
+    const c = dolce(tratto(t, T.centra[0], T.centra[1]))
+    const zr = tratto(t, T.zoom[0], T.zoom[1])
+    const zE = zr * zr * (2 - zr)                     // parte piano, non rallenta alla fine: il tratto più sgranato passa in fretta
+    const kFine = Hw / (SEDE_L * S)
+    const k = Math.pow(kFine, zE)                     // zoom esponenziale: velocità percepita costante
+    const cambio = dolce(tratto(t, T.cambio[0], T.cambio[1]))
+    const cv = zoom.current, z = tela.current
+    // La foto si carica quando la sezione è vicina (useAvanza chiama solo allora), non all'apertura del sito.
+    if (cv && !z.chiesto && sez.current && sez.current.getBoundingClientRect().top < innerHeight * 2) {
+      z.chiesto = true
+      const im = new Image()
+      im.decoding = 'async'
+      im.src = img('petto')
+      im.decode().then(() => {
+        // la preparazione (una volta sola) va fuori dal fotogramma corrente
+        setTimeout(() => { z.dati = preparaDati(im); aggiorna(st.current.t) }, 0)
+      }).catch(() => {})                          // niente foto: la scena prosegue con la sede vettoriale
+    }
+    if (cv) {
+      const via = dolce(tratto(t, T.cambio[0] + v(4.5), T.cambio[1]))
+      const opa = e * 0.92 * (1 - via)
+      cv.style.opacity = opa.toFixed(3)
+      if (opa <= 0.002 || t > T.cambio[1]) liberaTela(cv, z)
+      else {
+        if (!z.pronta) preparaTela(cv, z)
+        if (z.pronta) {
+          const s1 = (S * k) / LATO                     // pixel CSS per pixel della foto
+          const Yi = H / 2 - (0.5 - SEDE_Y) * S          // la sede quando la foto è centrata
+          const Y0 = Yi + (cy - Yi) * c
+          // Qualità: quanti pixel dello schermo copre un pixel della foto. Oltre ~2,2 la grana si vede: entrano i caratteri.
+          const grana = s1 * Math.min(devicePixelRatio || 1, 3)
+          const qual = dolce(tratto(Math.log2(grana), 1.15, 2.7))
+          const forza = dolce(tratto(zr, 0.62, 0.9))   // in ogni caso, al massimo zoom è tutto caratteri
+          const mix = Math.max(qual, forza)
+          const foto = (1 - dolce(tratto(mix, 0.3, 0.92))) * (1 - 0.3 * mix)
+          disegnaZoom(cv, z, s1, W / 2, Y0, mix, foto)
+        }
+      }
+    }
+
+    // La sede disegnata: cresce con lo zoom, poi si stringe al suo posto (centro; su telefono in alto) e si accende col modulo.
+    const m = dolce(tratto(t, T.stringe[0], T.stringe[1]))
+    const luce = dolce(tratto(t, T.entra[0], T.entra[1]))
+    if (sede.current) {
+      const sc = (k / kFine) * (1 + (Hw2 / Hw - 1) * m)
+      sede.current.style.opacity = cambio.toFixed(3)
+      sede.current.style.transform = `translate(-50%, -50%) translate(0, ${((cy2 - cy) * m).toFixed(1)}px) scale(${sc.toFixed(4)})`
+      sede.current.style.setProperty('--luce', luce.toFixed(3))
+    }
+    // I contatti luccicano solo mentre la sede è protagonista col titolo; col modulo dentro restano accesi, fermi.
+    const luccica = t >= T.cambio[0] && t < T.titVia[1]
+    if (luccica !== s.luccica && palco.current) { s.luccica = luccica; palco.current.classList.toggle('luccica', luccica) }
+    const carico = luce > 0.5
+    if (carico !== s.carico && palco.current) { s.carico = carico; palco.current.classList.toggle('carico', carico) }
+    if (etichetta.current) etichetta.current.style.opacity = col ? (1 - m).toFixed(3) : '1'
+
+    // Titolo in due tempi, dentro la sede grande
+    const tv = dolce(tratto(t, T.titVia[0], T.titVia[1]))
+    const a1 = dolce(tratto(t, T.tit1, T.tit1 + v(12))), a2 = dolce(tratto(t, T.tit2, T.tit2 + v(12)))
+    if (tit1.current) {
+      tit1.current.style.opacity = (a1 * (1 - tv)).toFixed(3)
+      tit1.current.style.transform = `translateY(${((1 - a1) * 0.35 - tv * 0.25).toFixed(3)}em)`
+    }
+    if (tit2.current) {
+      tit2.current.style.opacity = (a2 * (1 - tv)).toFixed(3)
+      tit2.current.style.transform = `translateY(${((1 - a2) * 0.35 + tv * 0.25).toFixed(3)}em)`
+      tit2.current.style.clipPath = `inset(0 ${((1 - a2) * 100).toFixed(1)}% 0 0)`
+    }
+
+    // Trama attorno alla sede stretta: dà profondità al fondo mentre scorrono i dati
+    const fr0 = dolce(tratto(t, T.frasi[0] - v(10), T.frasi[0]))
+    if (trama.current) trama.current.style.opacity = (dolce(tratto(t, T.trama[0], T.trama[1])) * ((col ? 0.3 : 0.55) + 0.4 * fr0)).toFixed(3)
+
+    // Tempo 2: la carica
+    const cc = car.current
+    const opC = dolce(tratto(t, T.tela[0], T.tela[1])) * (1 - 0.55 * dolce(tratto(t, T.abbassa[0], T.abbassa[1]))) * (1 - 0.33 * fr0)
+    if (carica.current) carica.current.style.opacity = opC.toFixed(3)
+    cc.vis = opC > 0.003
+    const sc2 = cc.s
+    sc2.f = dolce(tratto(t, T.entra[0], T.entra[1])) - 0.08 * tratto(t, T.cammina[0], T.cammina[1]) + 0.08 * dolce(tratto(t, T.ricarica[0], T.ricarica[1]))
+    sc2.fDopo = dolce(tratto(t, T.riempie[0], T.riempie[1]))
+    sc2.seme = Math.floor((t * V) / 1.5)
+    let sl = 0
+    for (let h = 0; h < 3; h++) {
+      sc2.colpi[h] = tratto(t, T.colpi[h], T.colpi[h] + v(12))
+      sl += dolce(tratto(t, T.colpi[h] + v(2), T.colpi[h] + v(9))) / 3
+    }
+    sc2.sl = sl
+    sc2.via = dolce(tratto(t, T.ritorno[0], T.ritorno[1]))
+    avviaLampo(t >= T.lampo ? 1 : 0, t)
+    disegnaOra()
+
+    // I dati, uno per volta, ognuno al suo posto
+    DATI.forEach((d, i) => {
+      const r = dati.current[i]
+      const ai = dolce(tratto(t, d.dentro[0], d.dentro[1])), bo = dolce(tratto(t, d.fuori[0], d.fuori[1]))
+      const op = ai * (1 - bo)
+      if (r.box) {
+        r.box.style.opacity = op.toFixed(3)
+        r.box.style.visibility = op > 0 ? 'visible' : 'hidden'
+        const dy = (1 - ai) * 16 - bo * 16
+        r.box.style.transform = col ? `translateY(${dy.toFixed(1)}px)` : `translateY(calc(-50% + ${dy.toFixed(1)}px))`
+      }
+      if (op <= 0) { if (r.filo) r.filo.style.transform = 'scaleX(0)'; return }
+      const p = tratto(t, d.cifraDa, d.cifraDa + v(12))
+      const txt = decifra(d.cifra, p)
+      if (txt !== r.txt && r.cifra) { r.txt = txt; r.cifra.textContent = txt }
+      if (r.circa) r.circa.style.opacity = dolce(tratto(p, 0, 0.4)).toFixed(3)
+      d.righe.forEach((rg, j) => {
+        const el = r.righe[j]; if (!el) return
+        const q = dolce(tratto(t, rg.da, rg.da + v(8)))
+        el.style.opacity = q.toFixed(3)
+        el.style.transform = `translateY(${((1 - q) * 8).toFixed(1)}px)`
+      })
+      if (r.filo) r.filo.style.transform = `scaleX(${(dolce(tratto(t, d.dentro[0] + v(4), d.dentro[1] + v(8))) * (1 - bo)).toFixed(3)})`
+    })
+
+    // «× 200» dentro la sede
+    const xi = dolce(tratto(t, T.x200[0], T.x200[1])), xo = dolce(tratto(t, T.x200Via[0], T.x200Via[1]))
+    if (x200.current) {
+      x200.current.style.opacity = (xi * (1 - xo)).toFixed(3)
+      x200.current.style.transform = `translate(-50%, -50%) scale(${(0.92 + 0.08 * xi - 0.04 * xo).toFixed(4)})`
+      x200.current.style.visibility = xi * (1 - xo) > 0 ? 'visible' : 'hidden'
+    }
+    const xOn = xi > 0 && xo < 1
+    if (xOn !== s.x) { s.x = xOn; setXVivo(xOn) }   // cambia stato solo quando cambia la fase
+
+    // Tempo 3: una frase per volta (dentro la sede; su telefono sotto)
+    const F = T.frasi
+    frasi.current.forEach((el, i) => {
+      if (!el) return
+      const a = F[i], b = F[i + 1] ?? 2
+      const dentro = dolce(tratto(t, a, a + v(8))), fuori = dolce(tratto(t, b - v(8), b))
+      el.style.opacity = (dentro * (1 - fuori)).toFixed(3)
+      el.style.transform = `translateY(${((1 - dentro) * 14 - fuori * 14).toFixed(1)}px)`
+    })
+
+    // Contorno ambra: pulsa una volta sola (animazione CSS che parte quando la classe compare)
+    const acceso = t >= T.acceso
+    if (acceso !== s.acceso && palco.current) { s.acceso = acceso; palco.current.classList.toggle('acceso', acceso) }
+  }
+
+  // Misure. Zoom: lato della foto (S), esagono grande (Hw) e suo centro (cy), come prima.
+  // Dati: esagono stretto (Hw2) e suo centro (cy2); ali ai lati per i dati, oppure (telefono, schermi stretti) una colonna sotto.
+  useEffect(() => {
+    const p = palco.current; if (!p) return
+    const misura = () => {
+      const W = p.clientWidth, H = p.clientHeight
+      if (!W || !H) return
+      const tel = W < 820
+      const S = tel ? Math.min(W * 1.6, H * 0.85) : Math.min(W * 0.92, H * 0.92)
+      const Hw = tel ? Math.min(W * 0.98, (H * 0.5) / R3) : Math.min(W * 0.92, (H * 0.9) / R3)
+      const cy = tel ? H * 0.4 : H / 2
+      const pad = lim(W * 0.05, 20, 72), gap = Math.max(32, W * 0.03)
+      let Hw2 = Math.min((0.6 * (H - 51)) / R3, 0.42 * W, Hw)
+      let cy2 = 51 + (H - 51) / 2
+      const ala = (W - Hw2) / 2 - pad - gap
+      const col = tel || ala < 250
+      let giu = 0
+      if (col) {
+        Hw2 = Math.min(W * 0.84, (H * 0.4) / R3, Hw)
+        cy2 = 51 + 12 + (Hw2 * R3) / 2
+        giu = cy2 + (Hw2 * R3) / 2 + 26
+      }
+      mis.current = { S, Hw, W, H, cy, Hw2, cy2, col }
+      p.classList.toggle('colonna', col)
+      p.style.setProperty('--S', `${S}px`)
+      p.style.setProperty('--Hw', `${Hw}px`)
+      p.style.setProperty('--cy', `${cy}px`)
+      p.style.setProperty('--Hw2', `${Hw2}px`)
+      p.style.setProperty('--cy2', `${cy2}px`)
+      p.style.setProperty('--ala', `${Math.max(ala, 0)}px`)
+      p.style.setProperty('--giu', `${giu}px`)
+      // I fili: dal bordo interno di ogni dato al bordo dell'esagono, alla sua altezza
+      DATI.forEach((d, i) => {
+        const f = dati.current[i].filo; if (!f) return
+        const y = d.y * H, dy = Math.abs(y - cy2), R = Hw2 / 2
+        if (col || dy > R * R3) { f.style.width = '0px'; return }
+        const mezza = R - dy / Math.sqrt(3)
+        const bordo = d.lato === 'sx' ? pad + ala + 14 : W - pad - ala - 14
+        const es = d.lato === 'sx' ? W / 2 - mezza - 6 : W / 2 + mezza + 6
+        f.style.top = `${y}px`
+        f.style.left = `${Math.min(bordo, es)}px`
+        f.style.width = `${Math.max(0, Math.abs(es - bordo))}px`
+      })
+      if (trama.current) disegnaTrama(trama.current, Hw2, cy2)
+      car.current.k = null                                   // si rifà al prossimo disegno visibile
+      const z = tela.current
+      z.W = W; z.H = H; z.pronta = false; z.atlante = null    // atlante e griglia si rifanno al prossimo disegno
+      aggiorna(st.current.t)
+    }
+    misura()
+    addEventListener('resize', misura)
+    document.fonts?.ready.then(misura)
+    return () => removeEventListener('resize', misura)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useAvanza(sez, 'scena', aggiorna)
+
+  return (
+    <section ref={sez} className={`s-nucleo${tocco ? ' leggero' : ''}`} id="nucleo" aria-labelledby="nucleo-titolo">
+      <div ref={palco} className="palco">
+        <canvas ref={trama} className="trama" aria-hidden="true" />
+        <canvas ref={zoom} className="zoom" role="img"
+          aria-label="Il busto dell’armatura: al centro del petto la sede esagonale vuota, con i contatti di rame sul bordo." />
+        <div className="velo" aria-hidden="true" />
+        <div ref={sede} className="sede"><Sede /></div>
+        <canvas ref={carica} className="carica" role="img"
+          aria-label="La sede esagonale come indicatore di carica: si riempie col modulo, scende piano camminando, si svuota in un lampo volando." />
+
+        <span ref={etichetta} className="eyebrow etichetta">Il nucleo</span>
+
+        <h2 id="nucleo-titolo" className="titolo">
+          <span ref={tit1}>La sede c’è.</span>
+          <span ref={tit2}>Il nucleo no.</span>
+        </h2>
+
+        {DATI.map((d, i) => (
+          <i key={`f${i}`} ref={el => { dati.current[i].filo = el }} className={`filo ${d.lato}`} aria-hidden="true" />
+        ))}
+        {DATI.map((d, i) => (
+          <div key={i} ref={el => { dati.current[i].box = el }} className={`dato ${d.lato}`} style={{ ['--y' as string]: d.y }}>
+            <span className="eyebrow dato-occhio">{d.occhio}</span>
+            <p className="dato-num">
+              <span className="nascosto">{d.circa ? 'circa ' : ''}{d.cifra}</span>
+              {d.circa && <span ref={el => { dati.current[i].circa = el }} className="dato-circa" aria-hidden="true">circa</span>}
+              <span ref={el => { dati.current[i].cifra = el }} className="dato-cifra" aria-hidden="true" />
+            </p>
+            {d.righe.map((r, j) => (
+              <p key={j} ref={el => { dati.current[i].righe[j] = el }} className={r.nota ? 'dato-riga nota' : 'dato-riga'}>{r.testo}</p>
+            ))}
+          </div>
+        ))}
+
+        <div ref={x200} className="x200">
+          <span className="x200-nome">Il salto che manca</span>
+          <span className="x200-cifra" aria-hidden="true">
+            <ShinyText text="× 200" color="#F28C28" shineColor="#FFE6C4" speed={2.6} delay={1.8} shineWidth={30}
+              glow={tocco ? 0 : 0.3} disabled={!xVivo} />
+          </span>
+          <span className="nascosto">200 volte tanto</span>
+          <span className="x200-nota">da 0,5 kW a circa 100 kW</span>
+        </div>
+
+        <div className="frasi">
+          {FRASI.map((f, i) => (
+            <p key={i} ref={el => { frasi.current[i] = el }} className={i === 3 ? 'frase ultima' : 'frase'}>{f}</p>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+export default function Nucleo() {
+  return fermo ? <Fermo /> : <Scena />
+}

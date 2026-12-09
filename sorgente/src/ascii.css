@@ -1,0 +1,6 @@
+/* Ascii: un pezzo della bottiglia che compare in caratteri e poi si risolve nella foto. Il taglio della foto lo muove Ascii.tsx. */
+.ascii{position:relative;width:100%;contain:layout paint}
+.ascii img,.ascii canvas{position:absolute;left:6%;top:6%;width:88%;height:88%;max-width:none}
+.ascii img{object-fit:contain;clip-path:inset(0 0 100% 0);user-select:none;-webkit-user-drag:none}
+.ascii canvas{pointer-events:none}
+@media(prefers-reduced-motion:reduce){.ascii img{clip-path:none}.ascii canvas{display:none}}

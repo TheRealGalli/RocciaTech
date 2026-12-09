@@ -1,0 +1,131 @@
+/* Micropropulsori. Variabili scritte da Micro.tsx (0..1 salvo --ra, in gradi):
+   --io apertura che esce · --co contatore · --fx strada che resta alla scivolata · --fv velocità · --fi/--fo «Frenano.» dentro/fuori
+   --ra inclinazione della figura · --ri/--ro «Raddrizzano.» · --rn nota dopo l'assestamento
+   --si/--so «Ti tengono in asse.» · --sx scarto · --sq colpo che passa · --kk parole della frase chiave · --kr righe mono · --ko uscita
+   --ci/--cv/--cn chiusura sui piedi.
+   Ogni testo entra col moto della figura: scivola e frena, si inclina e torna dritto, scarta lasciando l'ombra, salta e atterra. */
+.s-micro{
+  --io:1; --co:0; --fx:1; --fv:0; --fi:0; --fo:1; --ra:0; --ri:0; --ro:1; --rn:0;
+  --si:0; --sx:0; --so:1; --sq:0; --kk:0; --kr:0; --ko:1; --ci:0; --cv:0; --cn:0;
+  position:relative; height:380vh; background:#060505; color:var(--ink);
+}
+.s-micro .mc-scena{position:sticky; top:0; height:100svh; overflow:hidden; isolation:isolate}
+.s-micro .mc-tela{position:absolute; inset:0; width:100%; height:100%; display:block; z-index:1; pointer-events:none}
+
+/* testi: sopra la tela, con un'ombra scura per leggersi sui caratteri */
+.s-micro .mc-intro,
+.s-micro .mc-m,
+.s-micro .mc-conta{position:absolute; z-index:2; pointer-events:none; text-shadow:0 2px 24px rgba(6,5,5,.92), 0 0 2px rgba(6,5,5,.9)}
+.s-micro .mc-m p{margin:0}
+.s-micro .mc-parola{font:400 clamp(64px,9.5vw,170px)/.88 var(--display); text-transform:uppercase; color:var(--ink); white-space:nowrap}
+.s-micro .mc-nota{margin-top:18px !important; max-width:34ch; font:400 17px/1.5 var(--body); color:var(--ink2)}
+.s-micro .mc-ambra{color:var(--anima)}
+
+/* APERTURA: il titolo pieno, poi la seconda riga solo in contorno (c'è ma non si vede) */
+.s-micro .mc-intro{
+  left:var(--pad); top:calc(51px + 9svh); max-width:min(40ch,42vw);
+  opacity:var(--io); transform:translate3d(calc((1 - var(--io)) * -30px),0,0);
+}
+.s-micro .mc-cavo{color:transparent; -webkit-text-stroke:1px var(--ink2); text-shadow:none}
+.s-micro .mc-aria{margin-top:18px; font:500 13px/1.5 var(--mono); letter-spacing:.2em; text-transform:uppercase; color:var(--anima)}
+.s-micro .mc-intro .lead{max-width:36ch}
+
+/* contatore in mono, in basso a sinistra */
+.s-micro .mc-conta{left:var(--pad); bottom:7svh; margin:0; opacity:var(--co); display:flex; align-items:baseline; gap:16px}
+.s-micro .mc-conta span{font:500 clamp(48px,5.6vw,92px)/1 var(--mono); color:var(--anima); font-variant-numeric:tabular-nums; letter-spacing:-.02em}
+.s-micro .mc-conta small{font:500 12px/1.3 var(--mono); letter-spacing:.22em; text-transform:uppercase; color:var(--mute)}
+
+/* FRENANO: arriva scivolando con la figura, inclinato dalla velocità, e si ferma con lei */
+.s-micro .mc-frena{left:var(--pad); top:36svh; opacity:calc(var(--fi) * var(--fo))}
+.s-micro .mc-frena .mc-parola{
+  transform:translate3d(calc(var(--fx) * 38vw),0,0) skewX(calc(var(--fv) * 12deg));
+  transform-origin:left bottom;
+}
+.s-micro .mc-frena .mc-nota{opacity:clamp(0, calc((.12 - var(--fx)) * 9), 1)}
+
+/* RADDRIZZANO: entra storto come la figura e torna dritto con lo stesso assestamento */
+.s-micro .mc-raddr{left:var(--pad); top:36svh; opacity:calc(var(--ri) * var(--ro))}
+.s-micro .mc-raddr .mc-parola{transform:rotate(calc(var(--ra) * 1.4deg)); transform-origin:left bottom}
+.s-micro .mc-raddr .mc-nota{opacity:var(--rn); transform:translate3d(0, calc((1 - var(--rn)) * 12px), 0)}
+
+/* TI TENGONO IN ASSE: si scrive da sinistra come la mira, poi scarta con la figura; resta un'ombra dove stava, il colpo la spegne */
+.s-micro .mc-sposta{left:var(--pad); top:calc(51px + 7svh); opacity:var(--so)}
+.s-micro .mc-sposta .mc-parola{position:relative; font-size:clamp(48px,6.4vw,116px)}
+.s-micro .mc-vera{
+  display:inline-block;
+  clip-path:inset(-.2em calc((1 - var(--si)) * 100%) -.2em 0);
+  transform:translate3d(calc(var(--sx) * .35em),0,0);
+}
+.s-micro .mc-ombra{
+  position:absolute; left:0; top:0; color:transparent; text-shadow:none;
+  -webkit-text-stroke:1px var(--ink2);
+  opacity:calc(min(1, var(--sx) * 3) * (1 - var(--sq)) * .55);
+}
+.s-micro .mc-sposta .mc-nota{opacity:var(--sx)}
+
+/* FRASE CHIAVE: parola per parola, ognuna si apre da sinistra; poi le righe in mono, battute una alla volta */
+.s-micro .mc-chiave{left:var(--pad); top:42svh; max-width:min(15em,52vw); opacity:var(--ko)}
+.s-micro .mc-frase{font:400 clamp(40px,5vw,92px)/.94 var(--display); text-transform:uppercase; color:var(--ink)}
+.s-micro .mc-w{
+  display:inline-block; white-space:pre;
+  clip-path:inset(-.2em calc((1 - clamp(0, calc(var(--kk) * 7 - var(--i)), 1)) * 100%) -.2em 0);
+}
+.s-micro .mc-righe{list-style:none; margin:22px 0 0; padding:0; display:grid; gap:6px}
+.s-micro .mc-righe li{
+  font:500 14px/1.5 var(--mono); letter-spacing:.08em; color:var(--ink2);
+  clip-path:inset(-.3em calc((1 - clamp(0, calc(var(--kr) * 3 - var(--i)), 1)) * 100%) -.3em 0);
+}
+.s-micro .mc-righe li::before{content:"› "; color:var(--anima)}
+
+/* CHIUSURA: la prima riga sale con il salto, «Non per volare.» scende e atterra */
+.s-micro .mc-fine{left:var(--pad); top:26svh; max-width:min(46em,52vw)}
+.s-micro .mc-fine .mc-nota{max-width:22em}
+.s-micro .mc-salto{
+  font:400 clamp(36px,4.4vw,76px)/.96 var(--display); text-transform:uppercase; color:var(--ink);
+  opacity:var(--ci); transform:translate3d(0, calc((1 - var(--ci)) * .8em), 0);
+}
+.s-micro .mc-volo{
+  margin-top:.22em !important;
+  font:400 clamp(64px,9vw,160px)/.9 var(--display); text-transform:uppercase; color:var(--anima); white-space:nowrap;
+  opacity:min(1, calc(var(--cv) * 3)); transform:translate3d(0, calc((1 - var(--cv)) * -.5em), 0);
+}
+.s-micro .mc-fine .mc-nota{opacity:var(--cn)}
+
+/* telefono: figura sopra, testi sotto in una colonna */
+@media (max-width:819px){
+  .s-micro{height:280vh}
+  .s-micro .mc-intro,
+  .s-micro .mc-m{left:var(--pad); right:var(--pad); top:auto; bottom:calc(4svh + env(safe-area-inset-bottom,0px)); max-width:none}
+  .s-micro .mc-intro{top:58svh; bottom:auto}
+  .s-micro .mc-intro .h2{font-size:clamp(34px,10vw,52px); margin-top:10px}
+  .s-micro .mc-aria{margin-top:10px; font-size:13px}
+  .s-micro .mc-intro .lead{font-size:16px; margin-top:8px}
+  .s-micro .mc-conta{top:calc(51px + 2svh); bottom:auto; gap:10px; flex-direction:column; align-items:flex-start}
+  .s-micro .mc-conta span{font-size:36px}
+  .s-micro .mc-conta small{font-size:11px}
+  .s-micro .mc-parola{font-size:min(15vw,80px); white-space:normal}
+  .s-micro .mc-sposta .mc-parola{font-size:min(11.5vw,60px)}
+  .s-micro .mc-nota{font-size:16px; margin-top:10px !important}
+  .s-micro .mc-sposta{opacity:calc(var(--so) * (1 - min(1, var(--kk) * 4)))}
+  .s-micro .mc-frase{font-size:min(9vw,44px)}
+  .s-micro .mc-righe{margin-top:14px; gap:4px}
+  .s-micro .mc-righe li{font-size:16px; letter-spacing:.02em}
+  .s-micro .mc-salto{font-size:min(8.6vw,40px)}
+  .s-micro .mc-volo{font-size:min(15vw,80px); white-space:normal}
+}
+
+/* meno movimento: un fotogramma fermo (figura, punti accesi) e il racconto sotto */
+.s-micro.mc-fermo{height:auto}
+.s-micro.mc-fermo .mc-scena{position:relative; height:86svh}
+.s-micro.mc-fermo .mc-conta{opacity:1}
+.s-micro .mc-statico .mc-elenco{margin:28px 0 0; display:grid; grid-template-columns:auto 1fr; gap:10px 22px; align-items:baseline}
+.s-micro .mc-statico dt{font:400 clamp(26px,3vw,40px)/1 var(--display); text-transform:uppercase; color:var(--ink)}
+.s-micro .mc-statico dd{margin:0; font-size:17px; line-height:1.5; color:var(--ink2)}
+.s-micro .mc-statico .mc-frase{margin-top:36px; font-size:clamp(34px,4.4vw,60px)}
+.s-micro .mc-statico .mc-righe li{clip-path:none}
+@media (max-width:819px){
+  .s-micro.mc-fermo .mc-scena{height:64svh}
+  .s-micro.mc-fermo .mc-conta{top:auto; bottom:8px}
+  .s-micro .mc-statico .mc-elenco{grid-template-columns:1fr; gap:4px}
+  .s-micro .mc-statico dd{font-size:16px; margin-bottom:14px}
+}

@@ -1,0 +1,288 @@
+/* «Dentro l'elmo», variante A: solo interfaccia su nero.
+   Le fasi arrivano come variabili sul nodo .p-huda-scena (0..1): --chiudi, --cucitura, --entra, --esci, --avvio, --boot,
+   --acc, --sposta, --lampo, --consumo, --anticipata, --spegni. Qui si animano solo transform, opacity e clip-path. */
+
+.p-huda {
+  --hr: 255, 42, 42; --ha: 242, 140, 40; --hw: 245, 241, 236;
+  position: relative; height: 600vh; background: #060505; color: var(--ink);
+}
+.p-huda.is-tocco { height: 450vh }
+@media (max-width: 819px) { .p-huda { height: 450vh } }
+
+.p-huda .p-huda-scena {
+  --chiudi: 0; --cucitura: 0; --entra: 1; --esci: 0; --avvio: 0; --boot: 0; --acc: 0;
+  --sposta: 0; --lampo: 0; --consumo: 0; --anticipata: 0; --spegni: 0;
+  position: sticky; top: 0; height: 100svh; overflow: hidden; background: #060505; isolation: isolate; contain: paint;
+}
+
+/* ── testi d'entrata e d'uscita ── */
+.p-huda .p-huda-entra {
+  position: absolute; left: var(--pad); right: var(--pad); bottom: 13svh; max-width: 640px; z-index: 1;
+  opacity: var(--entra); transform: translate3d(0, calc((1 - var(--entra)) * -28px), 0);
+}
+.p-huda .p-huda-esce {
+  position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 0 var(--pad); text-align: center;
+  opacity: var(--esci); transform: translate3d(0, calc((1 - var(--esci)) * 22px), 0);
+}
+.p-huda .p-huda-esce .h2 { max-width: 16ch }
+.p-huda .p-huda-esce .piccolo { margin-top: 22px }
+
+/* ── visiera: due palpebre curve che si incontrano, con l'ombra davanti al bordo ── */
+.p-huda .p-huda-palpebra {
+  position: absolute; left: -4%; right: -4%; height: 57%; z-index: 2; background: #000; will-change: transform;
+}
+.p-huda .p-huda-palpebra.su {
+  top: 0; border-radius: 0 0 50% 50% / 0 0 14% 14%;
+  background: linear-gradient(to bottom, #000 0 78%, #0b0807 100%);
+  border-bottom: 1px solid rgba(var(--hr), .32);
+  box-shadow: 0 40px 90px 36px rgba(0, 0, 0, .92);
+  transform: translate3d(0, calc((var(--chiudi) - 1) * (100% + 180px)), 0);
+}
+.p-huda .p-huda-palpebra.giu {
+  bottom: 0; border-radius: 50% 50% 0 0 / 14% 14% 0 0;
+  background: linear-gradient(to top, #000 0 78%, #0b0807 100%);
+  border-top: 1px solid rgba(var(--hr), .32);
+  box-shadow: 0 -40px 90px 36px rgba(0, 0, 0, .92);
+  transform: translate3d(0, calc((1 - var(--chiudi)) * (100% + 180px)), 0);
+}
+.p-huda .p-huda-cucitura {
+  position: absolute; left: 0; right: 0; top: 50%; height: 1px; z-index: 2;
+  background: linear-gradient(90deg, transparent, rgba(var(--hr), .95) 30% 70%, transparent);
+  box-shadow: 0 0 14px 1px rgba(var(--hr), .55);
+  opacity: var(--cucitura); transform: scaleX(var(--chiudi));
+}
+
+/* ── interfaccia ── */
+.p-huda .p-huda-hud {
+  position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  opacity: calc(1 - var(--spegni)); transform: scaleY(calc(1 - var(--spegni) * .97));
+  font-family: var(--mono); text-transform: uppercase;
+}
+.p-huda .p-huda-tela { position: absolute; inset: 0; width: 100%; height: 100% }
+.p-huda .p-huda-on { opacity: clamp(0, calc((var(--acc) - var(--d, 0)) * 5), 1) }
+
+/* autodiagnosi */
+.p-huda .p-huda-avvio {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 64px 20px 20px;
+  opacity: var(--boot); transform: scale(calc(1 + (1 - var(--boot)) * .03));
+}
+.p-huda .p-huda-avvio-in { width: min(540px, 100%) }
+.p-huda .p-huda-marca > span { display: block; font-size: 11px; letter-spacing: .24em; color: rgba(var(--hr), .9) }
+.p-huda .p-huda-marca > b {
+  display: block; margin-top: 10px; font: 400 clamp(44px, 6vw, 64px)/.9 var(--display); letter-spacing: .03em; color: rgb(var(--hw));
+  text-shadow: 0 0 18px rgba(var(--hr), .25);
+}
+.p-huda .p-huda-avanz { position: relative; display: block; height: 1px; margin: 16px 0 8px; background: rgba(var(--hr), .25) }
+.p-huda .p-huda-avanz u { position: absolute; inset: 0; background: rgb(var(--ha)); transform-origin: left; transform: scaleX(var(--avvio)) }
+.p-huda .p-huda-marca em {
+  display: flex; justify-content: space-between; font-style: normal; font-size: 10.5px; letter-spacing: .18em; color: rgba(var(--hw), .55);
+  font-variant-numeric: tabular-nums;
+}
+.p-huda .p-huda-log {
+  --rh: 22px; --vis: 11;
+  height: calc(var(--rh) * var(--vis)); margin-top: 18px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000);
+  mask-image: linear-gradient(to bottom, transparent, #000 22%, #000);
+}
+.p-huda .p-huda-log ol {
+  margin: 0; padding: 0; list-style: none;
+  transform: translate3d(0, calc(max(0, var(--avvio) * var(--n) - var(--vis)) * var(--rh) * -1), 0);
+}
+.p-huda .p-huda-riga {
+  display: flex; align-items: center; gap: 10px; height: var(--rh); font-size: 11.5px; letter-spacing: .08em; color: rgba(var(--hw), .86);
+  opacity: clamp(0, calc(var(--avvio) * var(--n) - var(--i)), 1);
+}
+.p-huda .p-huda-riga s { text-decoration: none; color: rgba(var(--hr), .7); font-variant-numeric: tabular-nums }
+.p-huda .p-huda-riga span { white-space: nowrap }
+.p-huda .p-huda-riga i { flex: 1; min-width: 12px; height: 0; border-bottom: 1px dotted rgba(var(--hr), .4); transform: translateY(3px) }
+.p-huda .p-huda-riga b {
+  font-weight: 600; color: rgb(var(--ha));
+  opacity: clamp(0, calc((var(--avvio) * var(--n) - var(--i) - .55) * 3), 1);
+}
+.p-huda .p-huda-pronta {
+  margin-top: 14px; text-align: center; font-size: 11px; letter-spacing: .32em; color: rgb(var(--ha));
+  opacity: clamp(0, calc((var(--avvio) - .965) * 40), 1);
+}
+
+/* pannelli: livello che si muove poco con lo sguardo */
+.p-huda .p-huda-livello { position: absolute; inset: 0; will-change: transform }
+.p-huda .p-huda-id { position: absolute; top: 70px; left: 3.2vw }
+.p-huda .p-huda-id b { display: block; font: 400 20px/1 var(--display); letter-spacing: .07em; color: rgb(var(--hw)) }
+.p-huda .p-huda-id span { display: block; margin-top: 7px; font-size: 10px; letter-spacing: .18em; color: rgba(var(--hr), .85) }
+.p-huda .p-huda-ora { position: absolute; top: 70px; right: 3.2vw; text-align: right }
+.p-huda .p-huda-ora > span { display: block; font-size: 10px; letter-spacing: .24em; color: rgba(var(--hr), .85) }
+.p-huda .p-huda-ora > b {
+  display: block; margin-top: 4px; font-size: 22px; font-weight: 600; letter-spacing: .06em; color: rgb(var(--ha)); font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 12px rgba(var(--ha), .3);
+}
+.p-huda .p-huda-ora .p-huda-mini { margin-top: 6px; color: rgba(var(--hw), .5); letter-spacing: .14em; font-variant-numeric: tabular-nums }
+.p-huda .p-huda-mini b { font-weight: 500; color: rgba(var(--hw), .9) }
+
+.p-huda .p-huda-pan { position: absolute; top: 50%; width: 232px; perspective: 900px; transform: translateY(-44%); opacity: clamp(0, calc(var(--acc) * 6), 1) }
+.p-huda .p-huda-pan.sx { left: 3vw }
+.p-huda .p-huda-pan.dx { right: 3vw }
+.p-huda .p-huda-pan-in {
+  position: relative; display: grid; gap: 16px; padding: 14px 15px 15px;
+  background: linear-gradient(to bottom, rgba(var(--hr), .05), rgba(var(--hr), .012));
+  border-top: 1px solid rgba(var(--hr), .4);
+}
+.p-huda .p-huda-pan.sx .p-huda-pan-in { transform: rotateY(17deg); transform-origin: left center }
+.p-huda .p-huda-pan.dx .p-huda-pan-in { transform: rotateY(-17deg); transform-origin: right center }
+.p-huda .p-huda-pan-in::before, .p-huda .p-huda-pan-in::after {
+  content: ""; position: absolute; width: 10px; height: 10px; border-color: rgba(var(--hr), .6); border-style: solid;
+}
+.p-huda .p-huda-pan-in::before { bottom: 0; left: 0; border-width: 0 0 1px 1px }
+.p-huda .p-huda-pan-in::after { bottom: 0; right: 0; border-width: 0 1px 1px 0 }
+.p-huda .p-huda-pan header {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 9px;
+  font-size: 10.5px; letter-spacing: .2em; color: rgba(var(--hr), .9);
+}
+.p-huda .p-huda-pan header em { font-style: normal; letter-spacing: .1em; color: rgb(var(--ha)); font-variant-numeric: tabular-nums }
+
+/* sagoma dell'armatura, vista da dietro */
+.p-huda .p-huda-sagoma { display: block; width: 100%; height: 150px; overflow: visible }
+.p-huda .p-huda-sagoma .arto { fill: none; stroke: rgba(var(--hr), .32); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round }
+.p-huda .p-huda-sagoma .corpo { fill: rgba(var(--hr), .07); stroke: rgba(var(--hr), .6); stroke-width: .8 }
+.p-huda .p-huda-sagoma .ventola { fill: none; stroke: rgba(var(--hr), .55); stroke-width: .7 }
+.p-huda .p-huda-sagoma .esagono { fill: none; stroke: rgba(var(--ha), .55); stroke-width: .7; stroke-dasharray: 1.6 1.2 }
+.p-huda .p-huda-sagoma .bat { fill: rgba(var(--ha), .16); stroke: rgba(var(--ha), .8); stroke-width: .7 }
+.p-huda .p-huda-sagoma .spina { fill: none; stroke: rgba(var(--hr), .5); stroke-width: 1.4; stroke-dasharray: 2.4 1.4 }
+.p-huda .p-huda-sagoma .palmo { fill: none; stroke: rgba(var(--hw), .6); stroke-width: .9 }
+.p-huda .p-huda-sagoma .giunto {
+  fill: rgb(var(--hr)); stroke: #000; stroke-width: .8;
+  opacity: clamp(.12, calc((var(--acc) - .25 - var(--j) * .045) * 6), 1);
+}
+.p-huda .p-huda-sagoma .attivo { fill: rgb(var(--ha)); stroke: rgb(var(--ha)); animation: p-huda-pulsa .32s steps(2) infinite }
+
+/* barre di energia: segmenti, nessun numero */
+.p-huda .p-huda-barre { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none }
+.p-huda .p-huda-barre li { display: grid; gap: 4px }
+.p-huda .p-huda-barre span { font-size: 10px; letter-spacing: .14em; color: rgba(var(--hw), .7) }
+.p-huda .p-huda-barre i {
+  position: relative; display: block; height: 7px;
+  background: repeating-linear-gradient(90deg, rgba(var(--hr), .16) 0 7px, transparent 7px 9px);
+}
+.p-huda .p-huda-barre u {
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(90deg, rgba(var(--hw), .88) 0 7px, transparent 7px 9px);
+  clip-path: inset(0 calc((1 - var(--v)) * 100%) 0 0);
+}
+.p-huda .p-huda-barre u.cala { clip-path: inset(0 calc((1 - var(--v) + var(--consumo) * .06) * 100%) 0 0) }
+
+/* propulsori: tacche */
+.p-huda .p-huda-tacche { display: grid; gap: 7px }
+.p-huda .p-huda-tacche div { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+.p-huda .p-huda-tacche span { font-size: 10px; letter-spacing: .14em; color: rgba(var(--hw), .7) }
+.p-huda .p-huda-tacche p { display: flex; gap: 4px; margin: 0 }
+.p-huda .p-huda-tacche i { display: block; width: 24px; height: 9px; background: rgba(var(--hw), .88); box-shadow: inset 0 0 0 1px rgba(var(--hr), .6) }
+.p-huda .p-huda-tacche i.ultima {
+  background: rgba(var(--ha), calc(.88 * (1 - var(--consumo)) + var(--lampo)));
+  opacity: calc(1 - var(--consumo) * .78 + var(--lampo));
+  box-shadow: inset 0 0 0 1px rgba(var(--hr), .6), 0 0 calc(var(--lampo) * 16px) rgba(var(--ha), .9);
+}
+.p-huda .p-huda-nota { margin-top: 8px; font-size: 9.5px; letter-spacing: .16em; color: rgba(var(--hw), .45) }
+
+/* scia */
+.p-huda .p-huda-val { display: block; font: 400 24px/1 var(--display); letter-spacing: .06em; color: rgb(var(--ha)) }
+.p-huda .p-huda-scelta { display: flex; gap: 10px; margin-top: 8px; font-size: 9.5px; letter-spacing: .14em; color: rgba(var(--hw), .38) }
+.p-huda .p-huda-scelta .on { color: rgb(var(--hw)); box-shadow: 0 1px 0 rgb(var(--ha)) }
+
+/* stato */
+.p-huda .p-huda-stato { display: block; font-size: 12.5px; font-weight: 600; letter-spacing: .12em; color: rgba(var(--hw), .9) }
+.p-huda .p-huda-stato.attento, .p-huda .p-huda-stato.risolto { color: rgb(var(--ha)) }
+.p-huda .p-huda-stato.allarme { color: rgb(var(--hr)); animation: p-huda-pulsa .4s steps(2) infinite }
+
+.p-huda .p-huda-piede {
+  position: absolute; left: 0; right: 0; bottom: 4.5svh; display: flex; justify-content: center; gap: 28px;
+  font-size: 10px; letter-spacing: .22em; color: rgba(var(--hw), .5);
+}
+.p-huda .p-huda-piede span::before { content: ""; display: inline-block; width: 5px; height: 5px; margin-right: 9px; background: rgba(var(--hr), .8); transform: translateY(-1px) rotate(45deg) }
+
+/* avvisi: livello intermedio */
+.p-huda .p-huda-avvisi { position: absolute; inset: 0; will-change: transform }
+.p-huda .p-huda-sposta {
+  position: absolute; top: 50%; left: calc(50% - 300px); display: flex; flex-direction: column; align-items: center; gap: 6px;
+  opacity: var(--sposta); transform: translate3d(calc(var(--sposta) * -10px), -50%, 0);
+}
+.p-huda .p-huda-sposta svg { width: 64px; height: 42px; overflow: visible; animation: p-huda-pulsa .45s steps(2) infinite }
+.p-huda .p-huda-sposta path { fill: none; stroke: rgb(var(--ha)); stroke-width: 3; stroke-linejoin: miter }
+.p-huda .p-huda-sposta b { font: 400 30px/1 var(--display); letter-spacing: .1em; color: rgb(var(--ha)); text-shadow: 0 0 16px rgba(var(--ha), .4) }
+.p-huda .p-huda-anticipata {
+  position: absolute; left: 0; right: 0; top: calc(50% + 104px); display: flex; flex-direction: column; align-items: center; gap: 9px;
+  opacity: var(--anticipata); transform: scale(calc(1.05 - var(--anticipata) * .05));
+}
+.p-huda .p-huda-anticipata b {
+  padding: 9px 18px 8px; border: 1px solid rgba(var(--ha), .7); background: rgba(var(--ha), .06);
+  font: 400 28px/1 var(--display); letter-spacing: .1em; color: rgb(var(--ha)); text-shadow: 0 0 16px rgba(var(--ha), .35);
+}
+.p-huda .p-huda-anticipata span { font-size: 10px; letter-spacing: .2em; color: rgba(var(--hw), .66) }
+.p-huda .p-huda-lampo {
+  position: absolute; top: 0; bottom: 0; right: 0; width: 30vw;
+  background: radial-gradient(ellipse at 100% 50%, rgba(var(--ha), .6), rgba(var(--ha), .12) 40%, transparent 70%);
+  opacity: var(--lampo);
+}
+
+/* vetro: scanline appena accennate e curvatura interna della visiera */
+.p-huda .p-huda-vetro { position: absolute; inset: 0; z-index: 4; pointer-events: none }
+.p-huda .p-huda-vetro::before {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(var(--hw), .022) 0 1px, transparent 1px 3px);
+  opacity: var(--chiudi);
+}
+.p-huda .p-huda-vetro::after {
+  content: ""; position: absolute; inset: -3% -4%; border-radius: 50% / 40%;
+  box-shadow: inset 0 0 0 1px rgba(var(--hr), .07), inset 0 0 140px 50px rgba(0, 0, 0, .9);
+  opacity: var(--chiudi);
+}
+
+@keyframes p-huda-pulsa { from { opacity: 1 } to { opacity: .35 } }
+
+/* ── telefono ── */
+@media (max-width: 819px) {
+  .p-huda .p-huda-entra { bottom: 10svh }
+  .p-huda .p-huda-id { top: 62px; left: 14px }
+  .p-huda .p-huda-id b { font-size: 17px }
+  .p-huda .p-huda-id span { font-size: 9px; letter-spacing: .12em }
+  .p-huda .p-huda-ora { top: 62px; right: 14px }
+  .p-huda .p-huda-ora > b { font-size: 17px }
+  .p-huda .p-huda-ora > span { font-size: 9px }
+  .p-huda .p-huda-ora .p-huda-mini { font-size: 9px; letter-spacing: .06em }
+  .p-huda .p-huda-pan { top: auto; bottom: 12px; width: calc(50% - 18px); transform: none; perspective: 600px }
+  .p-huda .p-huda-pan.sx { left: 12px }
+  .p-huda .p-huda-pan.dx { right: 12px }
+  .p-huda .p-huda-pan.sx .p-huda-pan-in { transform: rotateY(9deg) }
+  .p-huda .p-huda-pan.dx .p-huda-pan-in { transform: rotateY(-9deg) }
+  .p-huda .p-huda-pan-in { gap: 10px; padding: 10px 10px 11px }
+  .p-huda .p-huda-pan header { font-size: 9px; letter-spacing: .12em; margin-bottom: 6px }
+  .p-huda .p-huda-sagoma { height: 84px }
+  .p-huda .p-huda-barre { gap: 5px }
+  .p-huda .p-huda-barre span, .p-huda .p-huda-tacche span { font-size: 9px; letter-spacing: .08em }
+  .p-huda .p-huda-tacche div { flex-direction: column; align-items: flex-start; gap: 3px }
+  .p-huda .p-huda-tacche i { width: 20px; height: 8px }
+  .p-huda .p-huda-nota { display: none }
+  .p-huda .p-huda-val { font-size: 19px }
+  .p-huda .p-huda-scelta { gap: 6px; font-size: 8.5px; letter-spacing: .06em }
+  .p-huda .p-huda-stato { font-size: 10.5px; letter-spacing: .06em }
+  .p-huda .p-huda-piede { display: none }
+  .p-huda .p-huda-sposta { top: 43%; left: 10px }
+  .p-huda .p-huda-sposta svg { width: 44px; height: 30px }
+  .p-huda .p-huda-sposta b { font-size: 22px }
+  .p-huda .p-huda-anticipata { top: calc(43% + 64px) }
+  .p-huda .p-huda-anticipata b { font-size: 21px; padding: 7px 12px 6px }
+  .p-huda .p-huda-anticipata span { font-size: 9px; letter-spacing: .1em }
+  .p-huda .p-huda-log { --rh: 20px; --vis: 12 }
+  .p-huda .p-huda-riga { font-size: 11px; letter-spacing: .04em; gap: 8px }
+  .p-huda .p-huda-lampo { width: 40vw }
+}
+@media (max-width: 819px) and (max-height: 700px) {
+  .p-huda .p-huda-sagoma { height: 60px }
+  .p-huda .p-huda-log { --vis: 8 }
+}
+
+/* ── meno movimento: un fotogramma fisso dell'interfaccia completa ── */
+.p-huda.is-fermo { height: auto }
+.p-huda.is-fermo .p-huda-testa { max-width: 760px; margin: 0 auto; padding: clamp(64px, 10vw, 120px) var(--pad) 40px }
+.p-huda.is-fermo .p-huda-scena { position: relative; min-height: 600px; background: #000 }
+.p-huda.is-fermo .p-huda-palpebra, .p-huda.is-fermo .p-huda-cucitura, .p-huda.is-fermo .p-huda-avvio { display: none }
+.p-huda.is-fermo .p-huda-sagoma .attivo, .p-huda.is-fermo .p-huda-stato, .p-huda.is-fermo .p-huda-sposta svg { animation: none }

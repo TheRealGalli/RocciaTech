@@ -1,0 +1,203 @@
+/* Il nucleo: scena ferma (zoom nella sede, la batteria, «× 200», il finale).
+   Leggerezza: niente will-change, nessun elemento scalato oltre la sua misura (lo zoom è in una tela),
+   nessuna animazione continua fuori dalla sua fase; la scena è contenuta e non disegna fuori da sé. */
+
+.s-nucleo { position: relative; height: 820vh; background: #060505; }
+.s-nucleo.leggero { height: 700vh; }
+
+.s-nucleo .palco {
+  position: sticky; top: 0; height: 100svh; overflow: hidden;
+  background: #030303;
+  contain: layout paint;          /* la scena ferma non sporge e non ridisegna il resto della pagina */
+  --S: min(92vw, 92svh);
+  --Hw: min(92vw, 104svh);
+  --cy: 50%;
+  --Hw2: min(42vw, 62svh);
+  --cy2: 50%;
+  --ala: 300px;
+  --giu: 60%;
+}
+
+/* trama ASCII di sfondo, molto discreta */
+.s-nucleo .trama { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+
+/* lo zoom nel busto: una tela grande quanto lo schermo, ridisegnata a ogni avanzamento (foto + caratteri) */
+.s-nucleo .zoom { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+
+/* velo: i bordi restano nel buio */
+.s-nucleo .velo {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 70% 62% at 50% 50%, transparent 40%, rgba(3,3,3,.75) 78%, #030303 100%);
+}
+
+/* la sede disegnata, nitida a qualsiasi dimensione */
+.s-nucleo .sede {
+  position: absolute; left: 50%; top: var(--cy);
+  width: calc(var(--Hw) * 1.08); height: calc(var(--Hw) * 1.08);
+  transform: translate(-50%, -50%) scale(.97);
+  opacity: 0;
+  --luce: 0;
+}
+.s-nucleo .sede-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.s-nucleo .sede-cornice { fill: #141518; stroke: #2c2e33; stroke-width: .006; }
+.s-nucleo .sede-bordo { fill: #0b0b0d; stroke: #24252a; stroke-width: .005; }
+.s-nucleo .sede-pozzo { stroke: #000; stroke-width: .01; }
+.s-nucleo .sede-contatti rect {
+  fill: #b9763e;
+  opacity: .55;
+  transition: opacity .5s ease, fill .5s ease;
+}
+/* lo scintillio dei contatti gira solo nella sua fase (classe messa dallo script) */
+.s-nucleo .palco.luccica .sede-contatti rect { animation: nucleo-luccica 4.6s ease-in-out infinite; }
+/* col modulo dentro: contatti accesi, fermi */
+.s-nucleo .palco.carico .sede-contatti rect { opacity: 1; fill: #f0a050; }
+/* l'orlo ambra si accende col modulo (--luce dallo script) */
+.s-nucleo .sede-orlo { fill: none; stroke: #F28C28; stroke-width: .012; opacity: calc(var(--luce) * .6); }
+.s-nucleo .sede-alone { fill: none; stroke: #F28C28; stroke-width: .05; opacity: 0; display: none; }
+.s-nucleo .palco.acceso .sede-alone { display: inline; }
+.s-nucleo .palco.acceso .sede-orlo { animation: nucleo-orlo 1.9s cubic-bezier(.2,.8,.2,1) forwards; }
+.s-nucleo .palco.acceso .sede-alone { animation: nucleo-alone 1.9s cubic-bezier(.2,.8,.2,1) forwards; }
+
+@keyframes nucleo-luccica {
+  0%, 100% { opacity: .38; }
+  50% { opacity: .95; }
+}
+@keyframes nucleo-orlo {
+  0% { opacity: .6; stroke-width: .012; }
+  35% { opacity: 1; stroke-width: .026; }
+  100% { opacity: .9; stroke-width: .012; }
+}
+@keyframes nucleo-alone {
+  0% { opacity: 0; }
+  35% { opacity: .85; }
+  100% { opacity: 0; }
+}
+
+/* la carica: tela grande quanto l'esagono stretto, sopra il pozzo */
+.s-nucleo .carica {
+  position: absolute; left: 50%; top: var(--cy2);
+  width: var(--Hw2); height: calc(var(--Hw2) * .8660254);
+  transform: translate(-50%, -50%);
+  opacity: 0; pointer-events: none;
+}
+
+/* etichetta in alto */
+.s-nucleo .etichetta { position: absolute; top: calc(51px + 22px); left: var(--pad); z-index: 6; }
+
+/* titolo dentro la sede grande, in due tempi */
+.s-nucleo .titolo {
+  position: absolute; left: 50%; top: var(--cy); transform: translate(-50%, -50%);
+  margin: 0; width: calc(var(--Hw) * .7);
+  display: flex; flex-direction: column; align-items: center; gap: .06em;
+  font: 400 min(calc(var(--Hw) * .105), 108px)/.95 var(--display);
+  text-transform: uppercase; letter-spacing: .01em; text-align: center;
+  color: var(--ink);
+  pointer-events: none; z-index: 4;
+}
+.s-nucleo .titolo span { display: block; opacity: 0; white-space: nowrap; }
+.s-nucleo .titolo span + span { color: var(--anima); }
+
+/* i fili: dal dato al bordo dell'esagono */
+.s-nucleo .filo {
+  position: absolute; top: 0; left: 0; width: 0; height: 1px; display: block;
+  transform: scaleX(0); pointer-events: none; z-index: 3;
+}
+.s-nucleo .filo.sx { transform-origin: 100% 50%; background: linear-gradient(90deg, rgba(242,140,40,.1), rgba(242,140,40,.75)); }
+.s-nucleo .filo.dx { transform-origin: 0 50%; background: linear-gradient(90deg, rgba(242,140,40,.75), rgba(242,140,40,.1)); }
+
+/* i dati della batteria, ai lati dell'esagono */
+.s-nucleo .dato {
+  position: absolute; top: calc(var(--y) * 100%); width: var(--ala);
+  display: flex; flex-direction: column; gap: 10px;
+  opacity: 0; visibility: hidden; pointer-events: none; z-index: 5;
+}
+.s-nucleo .dato.sx { left: var(--pad); align-items: flex-end; text-align: right; }
+.s-nucleo .dato.dx { right: var(--pad); align-items: flex-start; text-align: left; }
+.s-nucleo .dato-num { position: relative; margin: 2px 0 4px; display: flex; flex-direction: column; gap: 4px; align-items: inherit; }
+.s-nucleo .dato-circa {
+  font: 500 12.5px/1.4 var(--mono); letter-spacing: .22em; text-transform: uppercase; color: var(--ink2); opacity: 0;
+}
+.s-nucleo .dato-cifra {
+  display: block; min-height: .92em; white-space: nowrap;
+  font: 400 clamp(44px, calc(var(--ala) * .19), 112px)/.92 var(--display);
+  text-transform: uppercase; letter-spacing: .01em; color: var(--ink);
+}
+.s-nucleo .dato-riga {
+  margin: 0; max-width: 30ch; opacity: 0;
+  font: 500 clamp(16px, 1.3vw, 19px)/1.5 var(--body); color: var(--ink2);
+}
+.s-nucleo .dato-riga.nota { font: 500 12.5px/1.5 var(--mono); letter-spacing: .08em; color: var(--mute); }
+
+/* «× 200» dentro la sede */
+.s-nucleo .x200 {
+  position: absolute; left: 50%; top: var(--cy2);
+  display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+  opacity: 0; visibility: hidden; pointer-events: none; z-index: 5;
+  transform: translate(-50%, -50%);
+}
+.s-nucleo .x200-cifra { display: block; font: 400 calc(var(--Hw2) * .3)/.85 var(--display); letter-spacing: -.01em; white-space: nowrap; }
+.s-nucleo .x200-nome, .s-nucleo .x200-nota { font: 500 12.5px/1.4 var(--mono); letter-spacing: .22em; text-transform: uppercase; color: var(--ink2); }
+.s-nucleo .x200-nota { letter-spacing: .1em; color: var(--mute); text-transform: none; }
+
+/* tempo 3: una frase per volta, al centro della sede */
+.s-nucleo .frasi {
+  position: absolute; left: 50%; top: var(--cy2); transform: translate(-50%, -50%);
+  width: min(calc(var(--Hw2) * .62), 520px); height: calc(var(--Hw2) * .7);
+  pointer-events: none; z-index: 5;
+}
+.s-nucleo .frase {
+  position: absolute; inset: 0; margin: 0;
+  display: flex; align-items: center; justify-content: center;
+  text-align: center; text-wrap: balance;
+  font: 500 clamp(17px, 1.7vw, 24px)/1.5 var(--body); color: var(--ink);
+  text-shadow: 0 0 14px #030303, 0 0 3px #030303;
+  opacity: 0;
+}
+.s-nucleo .frase.ultima { font-weight: 600; }
+
+/* testo per i lettori di schermo */
+.s-nucleo .nascosto {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+/* colonna (telefono e schermi stretti): esagono in alto, dati e frasi sotto, uno per volta nello stesso spazio */
+.s-nucleo .palco.colonna .dato {
+  left: var(--pad); right: var(--pad); top: var(--giu); width: auto;
+  align-items: center; text-align: center;
+}
+.s-nucleo .palco.colonna .dato-cifra { font-size: clamp(44px, 13vw, 72px); }
+.s-nucleo .palco.colonna .dato-riga { font-size: 17px; max-width: 34ch; }
+.s-nucleo .palco.colonna .dato-riga.nota { font-size: 12.5px; }
+.s-nucleo .palco.colonna .filo { display: none; }
+.s-nucleo .palco.colonna .frasi {
+  top: var(--giu); bottom: 7%; left: var(--pad); right: var(--pad);
+  width: auto; height: auto; transform: none;
+}
+.s-nucleo .palco.colonna .frase { align-items: flex-start; font-size: 20px; }
+
+@media (max-width: 820px) {
+  .s-nucleo { height: 700vh; }
+  .s-nucleo .titolo { width: calc(var(--Hw) * .86); font-size: calc(var(--Hw) * .12); }
+}
+.s-nucleo.leggero .palco.luccica .sede-contatti rect { animation: none; opacity: .7; }
+
+/* meno movimento: tutto fermo e leggibile */
+.s-nucleo.fermo {
+  height: auto; padding: clamp(64px, 10vw, 120px) var(--pad);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 72px);
+  align-items: center; max-width: 1180px; margin: 0 auto; overflow-x: clip;
+}
+.s-nucleo.fermo .fermo-busto img { width: 100%; height: auto; }
+.s-nucleo.fermo .fermo-scheda { margin: 28px 0 8px; display: flex; flex-direction: column; gap: 22px; }
+.s-nucleo.fermo .fermo-scheda > div { display: flex; flex-direction: column; gap: 6px; padding-left: 16px; border-left: 1px solid rgba(242,140,40,.45); }
+.s-nucleo.fermo .fermo-scheda dt { font: 500 12.5px/1.4 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--anima); }
+.s-nucleo.fermo .fermo-scheda dd { margin: 0; }
+.s-nucleo.fermo .fermo-val { font: 400 clamp(32px, 4vw, 44px)/1 var(--display); text-transform: uppercase; color: var(--ink); }
+.s-nucleo.fermo .fermo-desc { font-size: 17px; line-height: 1.5; color: var(--ink2); }
+.s-nucleo.fermo .fermo-nota { font: 500 12.5px/1.5 var(--mono); letter-spacing: .08em; color: var(--mute); }
+.s-nucleo.fermo .fermo-x { color: var(--anima); font-size: 64px; }
+.s-nucleo.fermo .ultima { color: var(--ink); font-weight: 600; }
+@media (max-width: 820px) {
+  .s-nucleo.fermo { grid-template-columns: 1fr; }
+}

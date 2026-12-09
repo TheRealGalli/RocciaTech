@@ -1,0 +1,133 @@
+/* Elmo: scena ferma in tre tempi (fuori, dentro, dietro). Le variabili le scrive Elmo.tsx:
+   --su salita · --dx spostamento laterale · --f1 respiro della visiera · --f2 velo sotto le frasi
+   --t1 --t3 testi dei tempi 1 e 3 · --fine riga finale. Le frasi del tempo 2 hanno le loro --e (entrata) e --x (uscita).
+   I cambi di vista non deformano mai le foto: Elmo.tsx scrive solo il clip-path di ciascuna foto (dove i caratteri
+   l'hanno sostituita o dove sono tornati a registro) e disegna la scia di caratteri sulla tela .s-elmo__tela. */
+
+.s-elmo{
+  --su:0; --dx:-1; --f1:1; --f2:0;
+  --t1:0; --t3:0; --fine:0;
+  --q:min(calc(100svh - 51px - 32px), 64vw, 920px);
+  position:relative; height:380vh; background:var(--bg); color:var(--ink);
+}
+.s-elmo__fermo{position:sticky; top:0; height:100svh; overflow:hidden}
+
+/* --- avanzamento: 01 fuori / 02 dentro / 03 dietro */
+.s-elmo__tempi{position:absolute; z-index:4; top:calc(51px + 22px); left:var(--pad); margin:0; padding:0; list-style:none; display:flex; gap:22px;
+  font:500 11.5px/1.4 var(--mono); letter-spacing:.18em; text-transform:uppercase; color:var(--mute)}
+.s-elmo__tempi li{transition:color .4s var(--ease)}
+.s-elmo__tempi b{font-weight:500; margin-right:6px; color:var(--line2); transition:color .4s var(--ease)}
+.s-elmo[data-fase="1"] .s-elmo__tempi li[data-n="1"],
+.s-elmo[data-fase="2"] .s-elmo__tempi li[data-n="2"],
+.s-elmo[data-fase="3"] .s-elmo__tempi li[data-n="3"]{color:var(--ink)}
+.s-elmo[data-fase="1"] .s-elmo__tempi li[data-n="1"] b,
+.s-elmo[data-fase="2"] .s-elmo__tempi li[data-n="2"] b,
+.s-elmo[data-fase="3"] .s-elmo__tempi li[data-n="3"] b{color:var(--anima)}
+
+/* --- il quadro dell'elmo: quadrato, al centro sotto la barra; si muove solo per traslazione (niente will-change) */
+.s-elmo__quadro{position:absolute; z-index:1; width:var(--q); height:var(--q); left:50%; top:calc(51px + (100svh - 51px - var(--q)) / 2);
+  margin-left:calc(var(--q) / -2); transform:translateX(calc(var(--dx) * var(--q) * .09))}
+.s-elmo__giro{position:absolute; inset:0; transform:translateY(calc(var(--su) * -6%))}
+/* la foto del fronte usa Ascii.tsx (foto al 6%/88% dentro la scatola): gli altri piani hanno la stessa misura */
+.s-elmo__foto--fronte{position:absolute; inset:0}
+.s-elmo__foto--fronte .ascii{height:100%}
+.s-elmo__piano{position:absolute; left:6%; top:6%; width:88%; height:88%}
+.s-elmo__piano img{position:absolute; inset:0; width:100%; height:100%; object-fit:contain; user-select:none; -webkit-user-drag:none}
+.s-elmo__foto--aperto{clip-path:inset(0 0 100% 0)}
+.s-elmo__foto--retro{clip-path:inset(0 0 0 100%)}
+
+/* --- la scia dei passaggi: tela grande quanto il quadro, sopra le foto */
+.s-elmo__tela{position:absolute; inset:0; width:100%; height:100%; pointer-events:none}
+
+/* --- la linea rossa della visiera respira: un alone sopra la linea (x 24–63%, y ≈51%), solo opacity */
+.s-elmo__respiro{position:absolute; left:23%; top:48.6%; width:41%; height:5.4%; transform:rotate(-1deg); pointer-events:none;
+  opacity:var(--f1)}
+.s-elmo__respiro::before{content:''; position:absolute; inset:0; mix-blend-mode:screen;
+  background:radial-gradient(50% 50% at 50% 50%, rgba(255,60,50,.75) 0%, rgba(255,42,42,.32) 38%, rgba(255,42,42,0) 72%);
+  animation:s-elmo-respiro 3.4s ease-in-out infinite}
+.s-elmo__respiro::after{content:''; position:absolute; left:3%; right:4%; top:calc(50% - 1px); height:2px; border-radius:2px;
+  background:linear-gradient(90deg, transparent, #ff5a4a 18%, #ff8a7a 50%, #ff5a4a 82%, transparent);
+  opacity:.0; animation:s-elmo-filo 3.4s ease-in-out infinite}
+.s-elmo:not([data-fase="1"]) .s-elmo__respiro::before,
+.s-elmo:not([data-fase="1"]) .s-elmo__respiro::after{animation-play-state:paused}
+@keyframes s-elmo-respiro{0%,100%{opacity:.12} 50%{opacity:.9}}
+@keyframes s-elmo-filo{0%,100%{opacity:0} 50%{opacity:.55}}
+
+/* --- voci delle telecamere (componente comune Voce): stesso riquadro del piano */
+.s-elmo__voci{position:absolute; left:6%; top:6%; width:88%; height:88%; pointer-events:none}
+.s-elmo__legenda{display:none}
+
+/* --- tempo 1: in basso a destra, il titolo si scopre da sinistra */
+.s-elmo__uno{position:absolute; z-index:2; right:var(--pad); bottom:9svh; width:min(360px, 30vw); opacity:var(--t1);
+  text-shadow:0 2px 18px rgba(6,5,5,.9)}
+.s-elmo__uno .h2{font-size:clamp(36px,3.8vw,60px); clip-path:inset(-10% calc((1 - var(--t1)) * 100%) -10% 0)}
+.s-elmo__uno .lead{font-size:clamp(16px,1.15vw,18px); transform:translateY(calc((1 - var(--t1)) * 14px))}
+
+/* --- tempo 2: frasi grandi, una alla volta, parola per parola */
+.s-elmo__fermo::after{content:''; position:absolute; z-index:1; left:0; right:0; bottom:0; height:44svh; pointer-events:none;
+  background:linear-gradient(to top, rgba(6,5,5,.92) 18%, rgba(6,5,5,0)); opacity:var(--f2)}
+.s-elmo__due{position:absolute; z-index:2; left:var(--pad); right:var(--pad); bottom:10svh; height:0}
+.s-elmo__frase{--e:0; --x:0; position:absolute; left:0; right:0; bottom:0; margin:0 auto; max-width:15ch; text-align:center;
+  font:400 clamp(40px,5.4vw,88px)/.95 var(--display); text-transform:uppercase; letter-spacing:.01em;
+  opacity:calc(1 - var(--x)); transform:translateY(calc(var(--x) * -.35em))}
+.s-elmo__frase span{--w:clamp(0, calc(var(--e) * (var(--n) + 1) - var(--i)), 1); display:inline-block; white-space:pre;
+  opacity:var(--w); transform:translateY(calc((1 - var(--w)) * .4em))}
+
+/* --- tempo 3: scheda in mono, allineata a sinistra, con cursore */
+.s-elmo__tre{position:absolute; z-index:2; left:var(--pad); top:50%; transform:translateY(-50%); opacity:var(--t3)}
+.s-elmo__nota{margin:12px 0 0; max-width:34ch; font:400 clamp(16px,1.15vw,18px)/1.45 var(--body); color:var(--ink2)}
+.s-elmo__scheda{margin:14px 0 0; padding:0; list-style:none; font:400 14px/1.75 var(--mono); color:var(--ink2); white-space:pre}
+.s-elmo__scheda li{min-height:1.75em}
+.s-elmo__scheda .attiva::after{content:''; display:inline-block; width:.6em; height:1.1em; margin-left:3px; vertical-align:-.2em;
+  background:var(--anima); animation:s-elmo-cursore 1s steps(1) infinite}
+@keyframes s-elmo-cursore{50%{opacity:0}}
+
+/* --- chiusura: annuncia la sezione dopo */
+.s-elmo__fine{position:absolute; z-index:2; left:0; right:0; bottom:6svh; margin:0; text-align:center; opacity:var(--fine);
+  font:400 clamp(26px,2.6vw,40px)/1 var(--display); text-transform:uppercase; letter-spacing:.03em}
+.s-elmo__fine span{display:inline-block; transform:translateY(calc((1 - var(--fine)) * 12px))}
+.s-elmo__fine span::before{content:'> '; font:500 .42em/1 var(--mono); letter-spacing:.2em; color:var(--anima); vertical-align:.5em}
+
+/* --- telefono: elmo grande in alto (più largo dello schermo: la foto sta nel 6%…94% del quadro), testi subito sotto */
+@media (max-width:819px){
+  .s-elmo{height:320vh; --q:min(116vw, calc(100svh - 400px)); --alto:calc(51px + 6px); --sotto:calc(var(--alto) + var(--q) * .95)}
+  .s-elmo__tempi{display:none}
+  .s-elmo__quadro{top:var(--alto); transform:none}
+  .s-elmo__giro{transform:none}
+  .s-elmo__legenda{position:absolute; left:calc(50% - 50vw + var(--pad)); width:calc(100vw - 2 * var(--pad)); top:95%; display:flex; gap:6px}
+  .s-elmo__legenda .voce{flex:1 1 0; min-width:0; grid-template-columns:minmax(0,1fr)}
+  .s-elmo__legenda .voce__punto{display:none}
+  .s-elmo__legenda .voce__carta{display:grid; grid-template-columns:minmax(0,1fr); padding:5px 7px; overflow:hidden}
+  .s-elmo__legenda .voce__nome{font-size:13px}
+  .s-elmo__legenda .voce__nota{font-size:10px; letter-spacing:0; line-height:1.3}
+  .s-elmo__uno,.s-elmo__due,.s-elmo__tre{top:var(--sotto); left:var(--pad); right:var(--pad); bottom:auto; width:auto; transform:none}
+  .s-elmo__uno{top:calc(var(--sotto) + 54px)}
+  .s-elmo__uno .h2{font-size:clamp(30px,8.6vw,40px); margin-top:6px}
+  .s-elmo__uno .lead{font-size:16px; margin-top:10px}
+  .s-elmo__fermo::after{display:none}
+  .s-elmo__due{height:auto}
+  .s-elmo__frase{top:0; bottom:auto; max-width:none; text-align:left; font-size:clamp(36px,11.5vw,54px)}
+  .s-elmo__nota{margin-top:8px; font-size:16px; max-width:none}
+  .s-elmo__scheda{font-size:13px; line-height:1.55; margin-top:10px}
+  /* revisione telefono: a sinistra, così non finisce sotto il tasto in basso a destra */
+  .s-elmo__fine{bottom:calc(22px + env(safe-area-inset-bottom)); left:var(--pad); right:auto; text-align:left; font-size:24px}
+}
+@media (max-width:819px) and (max-height:700px){
+  .s-elmo__uno .lead{display:none}
+}
+@media (max-width:359px){
+  .s-elmo__scheda{font-size:11.5px}
+}
+
+/* --- meno movimento: i tre tempi uno sotto l'altro */
+.s-elmo--quieto{height:auto}
+.s-elmo--quieto .s-elmo__passo{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(24px,4vw,64px); align-items:center; margin-bottom:clamp(48px,8vw,96px)}
+.s-elmo--quieto .s-elmo__passo img{width:100%; height:auto}
+.s-elmo--quieto .s-elmo__elenco{margin:18px 0 0; padding:0; list-style:none; font:500 12px/1.9 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--ink2)}
+.s-elmo--quieto .s-elmo__frase-quieta{margin:14px 0 0; font:400 clamp(28px,3.4vw,48px)/1 var(--display); text-transform:uppercase}
+.s-elmo--quieto .s-elmo__scheda--quieta{white-space:pre-wrap}
+.s-elmo--quieto .s-elmo__fine{position:static; opacity:1}
+.s-elmo--quieto .s-elmo__fine span{transform:none}
+@media (max-width:819px){
+  .s-elmo--quieto .s-elmo__passo{grid-template-columns:1fr}
+}

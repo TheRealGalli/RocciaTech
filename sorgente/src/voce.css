@@ -1,0 +1,90 @@
+/* Voce: punto · filo · cartellino. Stessa grafica in tutto il sito.
+   Variabili scritte da Voce.tsx sulla radice (0..1): --vp punto, --vf filo, --vb bordo ambra, --vc cartellino.
+   Posizione del cartellino e direzione del filo: transform scritti da Voce.tsx (in px locali del genitore). */
+
+.voce{--vp:0; --vf:0; --vb:0; --vc:0; pointer-events:none}
+.voce[data-spenta]{visibility:hidden}
+
+/* --- aggancio: un punto a misura zero nel genitore posizionato */
+.voce--aggancio{position:absolute; z-index:3; left:var(--x); top:var(--y); width:0; height:0}
+
+/* il punto: si accende, l'anello si stringe su di lui */
+.voce__punto{
+  position:absolute; left:0; top:0; width:11px; height:11px; margin:-5.5px 0 0 -5.5px; border-radius:50%;
+  border:1.5px solid var(--anima); background:color-mix(in srgb,var(--anima) 30%,var(--bg));
+  box-shadow:0 0 14px color-mix(in srgb,var(--anima) 80%,transparent);
+  opacity:min(1, calc(var(--vp) * 1.6)); transform:scale(calc(.2 + var(--vp) * .8))
+}
+.voce__punto i{
+  position:absolute; inset:-6px; border-radius:50%; border:1px solid color-mix(in srgb,var(--anima) 55%,transparent);
+  transform:scale(calc(1 + (1 - var(--vp)) * 2.2)); opacity:calc(var(--vp) * .9)
+}
+.voce__punto b{display:none}
+
+/* il filo: JS ne scrive i vertici (dal punto al cartellino); qui si disegna e si ritira verso il punto */
+.voce__filo{position:absolute; left:0; top:0; overflow:visible}
+.voce__filo polyline{
+  fill:none; stroke:color-mix(in srgb,var(--anima) 80%,transparent); stroke-width:1; stroke-linejoin:round;
+  stroke-dasharray:1 1; stroke-dashoffset:calc(1 - var(--vf))
+}
+/* una scintilla corre lungo il filo mentre si disegna (posizione scritta da JS) */
+.voce__scintilla{
+  position:absolute; left:-2px; top:-2px; width:4px; height:4px; border-radius:50%;
+  background:#FFE2B8; box-shadow:0 0 8px var(--anima); opacity:calc(min(var(--vf), 1 - var(--vf)) * 4)
+}
+
+/* il cartellino */
+.voce__carta{
+  position:absolute; left:0; top:0; display:grid; gap:2px; width:max-content; max-width:236px; padding:8px 13px 9px;
+  background:color-mix(in srgb,var(--bg) 80%,transparent); border:1px solid var(--line2);
+  -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px);
+  font:500 11px/1.35 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--ink2); text-align:left
+}
+.voce__carta::before{   /* bordo ambra sul lato del filo: nasce dal centro */
+  content:""; position:absolute; top:-1px; bottom:-1px; left:-1px; width:2px; background:var(--anima);
+  box-shadow:0 0 10px color-mix(in srgb,var(--anima) 60%,transparent);
+  transform:scaleY(var(--vb))
+}
+.voce[data-lato="sx"] .voce__carta::before{left:auto; right:-1px}
+.voce--aggancio .voce__carta{clip-path:inset(-2px calc((1 - var(--vc)) * (100% - 3px)) -2px -2px)}
+.voce--aggancio[data-lato="sx"] .voce__carta{clip-path:inset(-2px -2px -2px calc((1 - var(--vc)) * (100% - 3px)))}
+.voce__n{font-size:10px; color:var(--anima)}
+.voce__nome{font:400 21px/1.05 var(--display); letter-spacing:.03em; color:var(--ink)}
+.voce__nota{font-size:11.5px; letter-spacing:.06em; text-transform:none; color:var(--ink2)}
+
+/* testo cifrato: la lettera vera tiene la misura, sopra il glifo */
+.voce__parola{white-space:nowrap}
+.voce__cella{position:relative; display:inline-block}
+.voce__ombra{visibility:hidden}
+.voce__glifo{position:absolute; left:50%; top:0; transform:translateX(-50%)}
+.voce__glifo.is-cifra{color:var(--anima); opacity:.75; font-family:var(--mono); font-weight:500}
+
+/* --- riga: la stessa voce, compatta e nel flusso (legende) */
+.voce--riga{position:relative; display:grid; grid-template-columns:22px minmax(0,1fr); align-items:center; column-gap:10px}
+.voce--riga .voce__punto{position:relative; margin:0; width:20px; height:20px; display:grid; place-items:center; background:var(--bg)}
+.voce--riga .voce__punto b{display:block; font:600 10px/1 var(--mono); color:var(--anima)}
+.voce--riga .voce__carta{
+  position:relative; display:flex; flex-wrap:wrap; align-items:baseline; column-gap:10px; row-gap:0; width:auto; max-width:none;
+  padding:6px 10px; clip-path:inset(-2px calc((1 - var(--vc)) * (100% - 3px)) -2px -2px)
+}
+.voce--riga .voce__nome{font-size:18px}
+.voce--riga .voce__nota{font-size:12px}
+
+/* --- telefono */
+@media (max-width:819px){
+  .voce[data-tel="nascosta"]{display:none}
+  .voce--aggancio[data-tel="punto"] .voce__filo,
+  .voce--aggancio[data-tel="punto"] .voce__scintilla,
+  .voce--aggancio[data-tel="punto"] .voce__carta{display:none}
+  .voce--aggancio[data-tel="punto"] .voce__punto{width:20px; height:20px; margin:-10px 0 0 -10px; display:grid; place-items:center; background:var(--bg)}
+  .voce--aggancio[data-tel="punto"] .voce__punto b{display:block; font:600 10px/1 var(--mono); color:var(--anima)}
+  .voce--aggancio .voce__carta{max-width:150px; padding:6px 9px 7px; font-size:10px; letter-spacing:.1em}
+  .voce--aggancio .voce__nome{font-size:16px}
+  .voce--aggancio .voce__nota{font-size:11px; letter-spacing:.02em}
+  .voce--aggancio .voce__punto{width:9px; height:9px; margin:-4.5px 0 0 -4.5px}
+}
+
+/* --- meno movimento: niente scintilla */
+@media (prefers-reduced-motion:reduce){
+  .voce__scintilla{display:none}
+}
