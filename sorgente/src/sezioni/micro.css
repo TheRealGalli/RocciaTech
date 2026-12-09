@@ -77,7 +77,7 @@
 }
 .s-micro .mc-righe li::before{content:"› "; color:var(--anima)}
 
-/* CHIUSURA: la prima riga sale con il salto, «Non per volare.» scende e atterra */
+/* CHIUSURA: la prima riga sale con il salto, «Sembra di volare.» scende e atterra */
 .s-micro .mc-fine{left:var(--pad); top:26svh; max-width:min(46em,52vw)}
 .s-micro .mc-fine .mc-nota{max-width:22em}
 .s-micro .mc-salto{

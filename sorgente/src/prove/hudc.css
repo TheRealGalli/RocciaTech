@@ -55,6 +55,7 @@
 /* riserva finché il canvas non ha virato la foto: filtro fisso, non animato */
 .p-hudc .is-grezza{filter:grayscale(1) contrast(1.5) brightness(1.45) sepia(1) saturate(6) hue-rotate(-32deg)}
 .p-hudc .p-hudc-schermo[data-stretta=elmo][data-ok-elmo-fronte] .p-hudc-palco,
+.p-hudc .p-hudc-schermo[data-stretta=petto][data-ok-petto] .p-hudc-palco,
 .p-hudc .p-hudc-schermo[data-stretta=palmo][data-ok-propulsore] .p-hudc-palco{opacity:0}
 /* esposizione: un velo chiaro che si ritira (al posto di un filtro animato sull'intera ripresa) */
 .p-hudc .p-hudc-espo{position:absolute;inset:0;background:#ffe2cf;opacity:calc(var(--espo) * .5);pointer-events:none}
@@ -113,15 +114,33 @@
 .p-hudc .p-hudc-vicino{--s:min(88svh,calc(var(--cw) + 2 * var(--gap)));position:absolute;left:50%;top:calc(var(--ptop) + var(--h) / 2);width:var(--s);height:var(--s);margin:calc(var(--s) * -.5) 0 0 calc(var(--s) * -.5);opacity:0;
   transform:translate(calc(50% - var(--cx)),calc(50% - var(--cy))) scale(calc(1 + var(--fuoco,0) * .12));pointer-events:none}
 .p-hudc .p-hudc-schermo:not([data-ok-elmo-fronte]) .p-hudc-vicino[data-n=elmo],
+.p-hudc .p-hudc-schermo:not([data-ok-petto]) .p-hudc-vicino[data-n=petto],
 .p-hudc .p-hudc-schermo:not([data-ok-propulsore]) .p-hudc-vicino[data-n=palmo]{visibility:hidden}
 .p-hudc .p-hudc-vicino img{position:absolute;inset:0;width:100%;height:100%;max-width:none}
-.p-hudc .p-hudc-segno{position:absolute;opacity:calc(1 - var(--fuoco,0) * 2);border:1.5px solid var(--r)}
+/* il busto riempie tutta la foto: i bordi sfumano nel buio già nella foto virata (hudc-vira, parametro bordo) */
+/* segni e richiami: ciascuno ha la sua soglia --sg in tempo locale del dettaglio (--q); entrano uno alla volta,
+   prima il punto, poi il filo che si allunga fino all'etichetta, poi l'etichetta */
+/* i segni sono chiari con un filo d'ombra: sulla foto virata in rosso un tratto rosso spariva */
+.p-hudc .p-hudc-segno{position:absolute;opacity:clamp(0,(var(--q) - var(--sg)) * 20,1);border:1px solid var(--w);box-shadow:0 0 0 1px rgba(8,2,2,.45),inset 0 0 0 1px rgba(8,2,2,.35)}
 .p-hudc .p-hudc-segno.cerchio{width:6%;height:6%;border-radius:50%;transform:translate(-50%,-50%)}
-.p-hudc .p-hudc-segno.riga{height:0;border-width:2px 0 0;transform:translateY(-50%)}
-.p-hudc .p-hudc-segno.anello{width:22%;height:22%;border-radius:50%;border-style:dashed;transform:translate(-50%,-50%)}
+.p-hudc .p-hudc-segno.anello{width:22%;height:22%;border-radius:50%;border-style:dashed;box-shadow:none;transform:translate(-50%,-50%)}
 .p-hudc .p-hudc-schermo[data-fase=palmo] .p-hudc-segno.anello{animation:p-hudc-gira 9s linear infinite}
 .p-hudc .p-hudc-segno.anello::after{content:"";position:absolute;inset:18%;border-radius:50%;border:1px solid var(--a)}
-.p-hudc .p-hudc-nota{position:absolute;opacity:calc(1 - var(--fuoco,0) * 2);padding:4px 8px;border-left:2px solid var(--r);background:rgba(8,2,2,.82);font:500 10.5px/16px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--w);white-space:nowrap}
+/* tratti in unità del viewBox (0..100), senza non-scaling-stroke: con quello il tratteggio di pathLength non torna */
+.p-hudc .p-hudc-segno.sede{inset:0;width:100%;height:100%;border:0;box-shadow:none;overflow:visible;opacity:1}
+.p-hudc .p-hudc-segno.sede polygon{fill:none;stroke:var(--a);stroke-width:.32;stroke-linejoin:round;stroke-dasharray:1 1;stroke-dashoffset:calc(1 - clamp(0,(var(--q) - var(--sg)) * 9,1))}
+.p-hudc .p-hudc-richiami{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.p-hudc .p-hudc-richiami polyline{fill:none;stroke:var(--w);stroke-width:.17;stroke-linejoin:round;stroke-dasharray:1 1;stroke-dashoffset:calc(1 - clamp(0,(var(--q) - var(--sg) - .006) * 16,1))}
+.p-hudc .p-hudc-richiami polyline.alone{stroke:rgba(8,2,2,.5);stroke-width:.55}
+.p-hudc .p-hudc-richiami circle{fill:var(--a);stroke:#080202;stroke-width:.25;opacity:clamp(0,(var(--q) - var(--sg)) * 60,1)}
+.p-hudc .p-hudc-nota{position:absolute;opacity:clamp(0,(var(--q) - var(--sg) - .05) * 30,1);padding:4px 8px;border:0 solid var(--r);background:rgba(8,2,2,.84);font:500 10.5px/16px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--w);white-space:nowrap}
+.p-hudc .p-hudc-nota.dx{border-left-width:2px;transform:translateY(-50%)}
+.p-hudc .p-hudc-nota.sx{border-right-width:2px;transform:translate(-100%,-50%)}
+.p-hudc .p-hudc-nota.su{border-bottom-width:2px;transform:translateY(-100%)}
+/* nella foto ravvicinata parlano i richiami: la lettura del mirino tace, per non ripeterli */
+.p-hudc .p-hudc-schermo[data-stretta=elmo][data-ok-elmo-fronte] .p-hudc-mirino u,
+.p-hudc .p-hudc-schermo[data-stretta=petto][data-ok-petto] .p-hudc-mirino u,
+.p-hudc .p-hudc-schermo[data-stretta=palmo][data-ok-propulsore] .p-hudc-mirino u{visibility:hidden}
 
 /* il getto della spinta (hudc-spinta.ts): sopra la foto, sotto l'interfaccia */
 .p-hudc .p-hudc-spinta{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
@@ -164,10 +183,10 @@
 .p-hudc .p-hudc-testa u{text-decoration:none;margin-left:8px;color:var(--w)}
 .p-hudc .p-hudc-testa.sx u{color:var(--a)}
 
-/* colonna sinistra: il registro, le righe si accumulano e ricevono il loro OK */
+/* colonna sinistra: il registro, le righe si accumulano; a destra di ognuna il suo esito (la colonna non si allarga mai) */
 .p-hudc .p-hudc-registro{position:absolute;left:var(--pad);top:var(--corpo);width:var(--col)}
 .p-hudc .p-hudc-registro>b{display:block;font-weight:600;color:var(--w2);padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--r3)}
-.p-hudc .p-hudc-registro ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.p-hudc .p-hudc-registro ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 .p-hudc .p-hudc-registro li{position:relative;display:flex;align-items:center;gap:8px;height:24px;padding-left:14px;opacity:0;transform:translate3d(-8px,0,0);transition:opacity .3s,transform .3s}
 .p-hudc .p-hudc-registro li:is([data-st="1"],[data-st="2"]){opacity:1;transform:none}
 .p-hudc .p-hudc-registro li::before{content:"";position:absolute;left:0;top:50%;width:6px;height:6px;margin-top:-3px;border:1px solid var(--r2)}
@@ -209,6 +228,7 @@
 /* foto ravvicinata non ancora arrivata: solo in quel momento, sotto il centro */
 .p-hudc .p-hudc-attesa{position:absolute;left:50%;top:calc(var(--ptop) + var(--h) * .5 + min(30svh,220px));transform:translateX(-50%);padding:4px 8px;background:rgba(8,2,2,.82);color:var(--a);white-space:nowrap;visibility:hidden}
 .p-hudc .p-hudc-schermo[data-stretta=elmo]:not([data-ok-elmo-fronte]) .p-hudc-attesa,
+.p-hudc .p-hudc-schermo[data-stretta=petto]:not([data-ok-petto]) .p-hudc-attesa,
 .p-hudc .p-hudc-schermo[data-stretta=palmo]:not([data-ok-propulsore]) .p-hudc-attesa{visibility:visible;animation:p-hudc-batte 1s steps(2) infinite}
 
 /* fascia bassa */
@@ -286,6 +306,15 @@
 .p-hudc .p-hudc-diagnosi li b{font-weight:600;color:var(--a);opacity:clamp(0,calc((var(--dgp) * var(--n) - var(--i) - .55) * 3),1)}
 .p-hudc .p-hudc-diagnosi .pronta{margin-top:16px;letter-spacing:.32em;color:var(--a);opacity:clamp(0,calc((var(--dgp) - .965) * 40),1)}
 @media (max-height:620px){.p-hudc .p-hudc-diagnosi{--vis:7}}
+/* finestra bassa: nove righe di registro e la fascia bassa non devono toccarsi */
+@media (min-width:820px) and (max-height:760px){
+  .p-hudc .p-hudc-registro>b{padding-bottom:6px;margin-bottom:6px}
+  .p-hudc .p-hudc-registro ol{gap:2px}
+  .p-hudc .p-hudc-registro li{height:20px}
+  .p-hudc .p-hudc-dati{gap:8px}
+  .p-hudc .p-hudc-pianta{width:80px;height:80px}
+  .p-hudc .p-hudc-scheda .anticipa{padding-top:8px}
+}
 
 @keyframes p-hudc-gira{to{transform:translate(-50%,-50%) rotate(360deg)}}
 @keyframes p-hudc-batte{50%{opacity:.15}}

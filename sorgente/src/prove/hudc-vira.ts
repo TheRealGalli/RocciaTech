@@ -22,7 +22,9 @@ const SCALA = (() => {
 
 const pausa = () => new Promise<void>(r => setTimeout(r, 0))
 
-export async function vira(src: string, lato: number, barile: number): Promise<string | null> {
+// bordo (0..0,5): frazione del lato su cui la foto sfuma verso il trasparente (per le foto piene fino ai bordi):
+// cotta qui una volta sola, invece di una maschera CSS ricomposta a ogni fotogramma
+export async function vira(src: string, lato: number, barile: number, bordo = 0): Promise<string | null> {
   try {
     const im = new Image(); im.decoding = 'async'; im.src = src
     await im.decode()
@@ -35,19 +37,23 @@ export async function vira(src: string, lato: number, barile: number): Promise<s
 
     // luminanza e alfa separate; istogramma dei soli pixel pieni
     const lum = new Float32Array(N), alfa = new Uint8Array(N), isto = new Uint32Array(256)
-    let pieni = 0
-    for (let i = 0; i < N; i++) {
-      const j = i * 4, a = d[j + 3]
-      const l = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2]
-      lum[i] = l; alfa[i] = a
-      if (a > 160) { isto[l | 0]++; pieni++ }
+    let pieni = 0, t0 = performance.now()
+    // anche questo passaggio cede il passo (a CPU lenta, tutto d'un fiato, era un fotogramma lungo)
+    for (let y = 0; y < H; y++) {
+      for (let i = y * W, f = i + W; i < f; i++) {
+        const j = i * 4, a = d[j + 3]
+        const l = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2]
+        lum[i] = l; alfa[i] = a
+        if (a > 160) { isto[l | 0]++; pieni++ }
+      }
+      if (performance.now() - t0 > 8) { await pausa(); t0 = performance.now() }
     }
     const percentile = (p: number) => { let s = 0; for (let i = 0; i < 256; i++) { s += isto[i]; if (s >= pieni * p) return i } return 255 }
     const lo = percentile(0.02), hi = Math.max(lo + 8, percentile(0.98))
 
     // ricampionamento con barile + scala di colore
     const fuori = new Uint8ClampedArray(N * 4), cx0 = (W - 1) / 2, cy0 = (H - 1) / 2, R2 = cx0 * cx0 + cy0 * cy0
-    let t0 = performance.now()
+    t0 = performance.now()
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const dx = x - cx0, dy = y - cy0, f = 1 + barile * (dx * dx + dy * dy) / R2
@@ -64,7 +70,12 @@ export async function vira(src: string, lato: number, barile: number): Promise<s
         v = 0.35 * v + 0.65 * v * v * (3 - 2 * v)          // contrasto a S
         v = Math.pow(v, 0.78)                               // mezzitoni più aperti
         const q = (v * 255 | 0) * 3
-        fuori[o] = SCALA[q]; fuori[o + 1] = SCALA[q + 1]; fuori[o + 2] = SCALA[q + 2]; fuori[o + 3] = a
+        let al = a
+        if (bordo > 0) {
+          const ex = Math.min(x, W - 1 - x) / (W * bordo), ey = Math.min(y, H - 1 - y) / (H * bordo)
+          if (ex < 1 || ey < 1) { const u = Math.min(1, ex) * Math.min(1, ey); al *= u * u * (3 - 2 * u) }
+        }
+        fuori[o] = SCALA[q]; fuori[o + 1] = SCALA[q + 1]; fuori[o + 2] = SCALA[q + 2]; fuori[o + 3] = al
       }
       if (performance.now() - t0 > 8) { await pausa(); t0 = performance.now() }
     }

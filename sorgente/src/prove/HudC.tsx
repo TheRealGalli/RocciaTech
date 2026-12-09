@@ -31,11 +31,12 @@ const DIAG = [0.106, 0.182]                       // le righe dell'autodiagnosi 
 const F = 0.008                                   // durata delle dissolvenze incrociate (in t)
 const campana = (t: number, c: number, r: number) => { const d = Math.abs(t - c) / r; return d >= 1 ? 0 : dolce(1 - d) }
 
-// ── autodiagnosi: i sottosistemi veri di Fanteria 01, in breve ───────────────────
-const AVVIO = [
-  'Elmo · alimentazione', 'Telecamere · fronte · 3/3', 'Micro telecamere · 360°', 'Schermi · occhi · 2/2', 'Voce · microfono',
-  'Ventola · nuca', 'Tuta · sensori nella trama', 'Giunti · braccia', 'Giunti · gambe',
-  'Modulo energia · petto', 'Batterie · schiena · 2/2', 'Propulsori · palmi', 'Diffusori · colletto',
+// ── autodiagnosi: i sottosistemi veri di Fanteria 01, in breve; a destra lo stato di ciascuno (mai un «OK» generico) ──
+const AVVIO: [string, string][] = [
+  ['Elmo · alimentazione', 'Accesa'], ['Telecamere · fronte', '3/3'], ['Micro telecamere', '360°'], ['Schermi · occhi', '2/2'],
+  ['Voce · microfono', 'In ascolto'], ['Ventola · nuca', 'Attiva'], ['Tuta · sensori nella trama', 'Attivi'],
+  ['Giunti · braccia', 'Motori pronti'], ['Giunti · gambe', 'Motori pronti'], ['Modulo energia · petto', 'Inserito'],
+  ['Batterie · schiena', '2/2'], ['Propulsori · palmi', 'Pronti'], ['Diffusori · colletto', 'Corona'],
 ]
 const NA = AVVIO.length
 
@@ -171,11 +172,11 @@ const DETTAGLI: Dettaglio[] = [
 type Scheda = { n: string; titolo: string; righe: string[]; esito: string; a: number; b: number; s: number; e: number }
 const SCHEDE: Scheda[] = [
   { n: 'ripresa', titolo: 'Ripresa · telecamere', a: 0.205, b: 0.296, s: 0.21, e: 0.276,
-    righe: ['L’elmo ti restituisce il mondo.', 'Prima il fuoco, poi la luce.'], esito: 'Quadro · pronto' },
+    righe: ['L’elmo ti restituisce il mondo.', 'Prima il fuoco, poi la luce.'], esito: 'Quadro · a fuoco' },
   { n: 'unita', titolo: 'Unità alleata', a: 0.288, b: 0.378, s: 0.296, e: 0.356,
     righe: ['Stesso modello: un’altra Fanteria 01.', 'Placche e tuta in grafene.', 'La sagoma si traccia giunto per giunto.'], esito: 'Alleato · confermato' },
   { n: 'elmo', titolo: 'Dettaglio 01 · Elmo', a: g(0, 0), b: g(1, 0) + F, s: g(0, 0.04), e: g(0, 0.56),
-    righe: ['Tre telecamere sulla fronte.', 'Visiera scura, una linea rossa.', 'Prese d’aria sulle guance.'], esito: 'Telecamere · attive' },
+    righe: ['Tre telecamere sulla fronte.', 'Visiera scura, una linea rossa.', 'Prese d’aria sulle guance.'], esito: 'Telecamere · 3 attive' },
   { n: 'petto', titolo: 'Dettaglio 02 · Sede nel petto', a: g(1, 0), b: g(2, 0) + F, s: g(1, 0.04), e: g(1, 0.56),
     righe: ['Composito di grafene.', 'Al centro, una sede esagonale.', 'Oggi ci entra un modulo di energia.'], esito: 'Sede · modulo di energia' },
   { n: 'palmo', titolo: 'Dettaglio 03 · Propulsore', a: g(2, 0), b: M0 + F, s: g(2, 0.04), e: g(2, 0.56),
@@ -188,20 +189,75 @@ const tempi = (sc: Scheda) => {
   return { tit: [sc.s, sc.s + tit], righe: sc.righe.map((_, k) => [sc.s + tit + k * r, sc.s + tit + (k + 0.85) * r]) }
 }
 
-// ── il registro della colonna sinistra: le righe si accumulano, ogni controllo riceve il suo OK ──────
-type Riga = { testo: string; a: number; ok: number }
+// ── il registro della colonna sinistra: le righe si accumulano; a sinistra che cosa si controlla, a destra
+//    che cosa risulta (lo stesso esito della scheda a destra, detto in breve) ──────
+type Riga = { testo: string; esito: string; a: number; ok: number }
 const REGISTRO: Riga[] = [
-  { testo: 'Quadro · acceso', a: 0.206, ok: 0.214 },
-  { testo: 'Fuoco · esposizione', a: 0.222, ok: 0.274 },
-  { testo: 'Unità · alleata', a: 0.294, ok: 0.326 },
-  { testo: 'Sagoma · tracciata', a: 0.318, ok: 0.356 },
-  { testo: 'Elmo · telecamere', a: g(0, 0.04), ok: g(0, 0.56) },
-  { testo: 'Sede · modulo', a: g(1, 0.04), ok: g(1, 0.56) },
-  { testo: 'Propulsori · palmi', a: g(2, 0.04), ok: g(2, 0.56) },
+  { testo: 'Quadro', esito: 'Acceso', a: 0.206, ok: 0.214 },
+  { testo: 'Fuoco · luce', esito: 'Regolati', a: 0.222, ok: 0.274 },
+  { testo: 'Unità', esito: 'Alleata', a: 0.294, ok: 0.326 },
+  { testo: 'Sagoma · giunti', esito: 'Tracciata', a: 0.318, ok: 0.356 },
+  { testo: 'Telecamere', esito: '3 attive', a: g(0, 0.04), ok: g(0, 0.56) },
+  { testo: 'Sede · petto', esito: 'Modulo', a: g(1, 0.04), ok: g(1, 0.56) },
+  { testo: 'Propulsori · palmi', esito: 'Pronti', a: g(2, 0.04), ok: g(2, 0.56) },
 ]
 
-const FOTO_VICINE: Record<string, string> = { elmo: 'elmo-fronte', palmo: 'propulsore' }
-const NOME_VICINO: Record<string, string> = { elmo: 'Elmo · telecamere', palmo: 'Palmo · propulsore' }
+const FOTO_VICINE: Record<string, string> = { elmo: 'elmo-fronte', petto: 'petto', palmo: 'propulsore' }
+const NOME_VICINO: Record<string, string> = { elmo: 'Elmo · telecamere', petto: 'Sede · petto', palmo: 'Palmo · propulsore' }
+
+/* ── i richiami sulle foto ravvicinate (1024×1024; coordinate in % della foto, misurate sull'immagine) ──────
+   e = dove sta l'etichetta; m = da che lato del punto e si apre l'etichetta: sx (finisce in e), dx (comincia in e),
+   su (sta sopra e, allineata a sinistra). f = il filo, da e al dettaglio: l'ultimo punto tocca il pezzo nominato.
+   a = quando entra (diventa --sg), in tempo locale del dettaglio (la foto ravvicinata arriva a 0,225, l'esito a 0,56):
+   uno alla volta, al passo delle righe della scheda, e tutti prima dell'esito. */
+type Richiamo = { testo: string; e: [number, number]; m: 'sx' | 'dx' | 'su'; f: [number, number][]; a: number }
+const RICHIAMI: Record<'elmo' | 'petto' | 'palmo', Richiamo[]> = {
+  elmo: [
+    // le tre lenti sulla fronte: il filo arriva sull'anello della lente più alta
+    { testo: 'Telecamere · 3', e: [30, 17], m: 'sx', f: [[30, 17], [32.4, 17], [33.6, 28.3]], a: 0.27 },
+    // la linea rossa dentro la visiera: il filo sale e si ferma sulla linea
+    { testo: 'Linea rossa', e: [44, 57.5], m: 'dx', f: [[44, 57.5], [40, 57.5], [40, 51.6]], a: 0.34 },
+    // la griglia sulla guancia destra
+    { testo: 'Presa d’aria', e: [68, 86], m: 'dx', f: [[68, 86], [65, 86], [60.5, 77.6]], a: 0.41 },
+    // la calotta: la trama del composito si vede sulla placca alta
+    { testo: 'Grafene', e: [69, 13], m: 'dx', f: [[69, 13], [66.5, 13], [61, 19.5]], a: 0.48 },
+  ],
+  petto: [
+    { testo: 'Grafene', e: [75, 23], m: 'dx', f: [[75, 23], [72.5, 23], [67.5, 31.5]], a: 0.27 },
+    // il vertice sinistro della sede esagonale
+    { testo: 'Sede esagonale', e: [29, 46], m: 'sx', f: [[29, 46], [32, 46], [38.9, 38.4]], a: 0.34 },
+    // la fila di contatti sul lato destro della sede, dove si innesta il modulo
+    { testo: 'Contatti', e: [67, 50], m: 'dx', f: [[67, 50], [64, 50], [57, 43]], a: 0.41 },
+    // il disco del motore sulla spalla sinistra (di chi guarda)
+    { testo: 'Motore · spalla', e: [8, 21], m: 'su', f: [[8, 21], [14.2, 27.6]], a: 0.48 },
+  ],
+  palmo: [
+    // l'anello esterno del disco
+    { testo: 'Propulsore', e: [65, 72], m: 'dx', f: [[65, 72], [62, 72], [56.9, 65]], a: 0.27 },
+    // le palette, sul lato basso a sinistra del disco
+    { testo: 'Disco a palette', e: [29, 81], m: 'sx', f: [[29, 81], [32, 81], [45.6, 61.6]], a: 0.34 },
+    // il giunto medio dell'indice
+    { testo: 'Giunti · dita', e: [37, 22], m: 'sx', f: [[37, 22], [39.5, 22], [43, 26.6]], a: 0.41 },
+    // il condotto che dal polso porta al palmo
+    { testo: 'Condotto al palmo', e: [61, 89], m: 'dx', f: [[61, 89], [58.5, 89], [53.4, 84.5]], a: 0.48 },
+  ],
+}
+const segnoA = (a: number) => v({ '--sg': a })
+/* la foto virata ha una leggera distorsione a barile (hudc-vira): i punti misurati sull'originale si portano dove
+   cadono davvero sulla foto virata. Inversa di s = o·(1 + b·|o|²/R²), centro 50 %, R² = 50² + 50². */
+const BARILE: Record<string, number> = { intera: 0.05, 'elmo-fronte': 0.11, petto: 0.08, propulsore: 0.11 }
+const piega = (x: number, y: number, b: number): [number, number] => {
+  const dx = x - 50, dy = y - 50
+  let ox = dx, oy = dy
+  for (let k = 0; k < 4; k++) { const f = 1 + (b * (ox * ox + oy * oy)) / 5000; ox = dx / f; oy = dy / f }
+  return [50 + ox, 50 + oy]
+}
+// il bordo esterno della sede esagonale sulla foto «petto» (vertici misurati sull'originale)
+const SEDE = ([[44.1, 29.1], [55.8, 29.1], [61, 38.1], [56.3, 48.2], [43.8, 48.2], [38.7, 38.1]] as const)
+  .map(([x, y]) => piega(x, y, BARILE.petto).map(n => n.toFixed(2)).join(',')).join(' ')
+const pc = (n: number) => `${n.toFixed(2)}%`
+// posizione di un segno sulla foto ravvicinata, già piegata
+const sul = (b: number, x: number, y: number) => { const [px, py] = piega(x, y, b); return { left: pc(px), top: pc(py) } }
 const telefono = () => innerWidth < 820
 
 const STATI: Record<string, string> = { fuori: '—', diagnosi: 'Autodiagnosi', avvio: 'Avvio', aggancio: 'Aggancio', elmo: 'Ispezione', petto: 'Ispezione', palmo: 'Ispezione', minaccia: 'Attenzione', uscita: '—' }
@@ -214,6 +270,32 @@ function Batti({ tag = 'span', testo, a, b, className }: { tag?: 'span' | 'b' | 
   return createElement(tag, { className: `p-hudc-bt${className ? ' ' + className : ''}` },
     <span className="fantasma" aria-hidden="true">{testo}</span>,
     <span data-batti={testo} data-a={a.toFixed(4)} data-b={b.toFixed(4)} />,
+  )
+}
+
+/* I richiami di una foto ravvicinata: un solo svg per i fili (la foto è quadrata, quindi % = unità del viewBox),
+   le etichette in html sopra. Tutto è guidato da --q (tempo locale del dettaglio) e dalla soglia --a di ciascuno. */
+function Richiami({ lista, b }: { lista: Richiamo[]; b: number }) {
+  return (
+    <>
+      <svg className="p-hudc-richiami" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {lista.map((r, i) => {
+          const f = r.f.map(p => piega(p[0], p[1], b)), [px, py] = f[f.length - 1]
+          // il tratto parte dal pezzo e va verso l'etichetta: si disegna in quel verso
+          const pts = f.map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).reverse().join(' ')
+          return (
+            <g key={i} style={segnoA(r.a)}>
+              <polyline className="alone" points={pts} pathLength={1} />
+              <polyline points={pts} pathLength={1} />
+              <circle cx={px.toFixed(2)} cy={py.toFixed(2)} r={0.7} />
+            </g>
+          )
+        })}
+      </svg>
+      {lista.map((r, i) => (
+        <span key={i} className={`p-hudc-nota ${r.m}`} style={{ ...segnoA(r.a), ...sul(b, r.e[0], r.e[1]) }}>{r.testo}</span>
+      ))}
+    </>
   )
 }
 
@@ -470,8 +552,8 @@ export default function HudC() {
   const telaSpinta = useRef<HTMLCanvasElement>(null), telaCrepa = useRef<HTMLCanvasElement>(null)
   const daLato = useRef<HTMLParagraphElement>(null)
   const occhioSvg = useRef<SVGSVGElement>(null), telaSegnale = useRef<HTMLCanvasElement>(null)
-  const rMira = useRef<HTMLLIElement>(null), rMiraT = useRef<HTMLElement>(null), rMiraV = useRef<HTMLElement>(null)
-  const rSpinta = useRef<HTMLLIElement>(null), rSpintaT = useRef<HTMLElement>(null)
+  const rMira = useRef<HTMLLIElement>(null), rMiraV = useRef<HTMLElement>(null)
+  const rSpinta = useRef<HTMLLIElement>(null), rSpintaV = useRef<HTMLElement>(null)
   const [viste, setViste] = useState<Record<string, string>>({})
   const mem = useRef({
     t: -1, fase: 'fuori', vera: '1', stretta: '', ottica: '', palco: '', stato: '—', conta: '', dentro: false, vicini: [0, 0, 0],
@@ -562,25 +644,20 @@ export default function HudC() {
     const geo = geometria()
     if (j >= 0) {
       const d = DETTAGLI[j], q = (t - D[j]) / L, [px, py] = [d.punto[0] / 100, d.punto[1] / 100]
-      let a: number
-      if (d.n === 'petto') {
-        a = dolce(tratto(q, 0.03, 0.3)) * (1 - dolce(tratto(q, 0.84, 0.97)))
-        if (q > 0.1 && q < 0.9) ott = 'Ingrandimento'
-      } else {
-        const nome = FOTO_VICINE[d.n]
-        const vicina = q > 0.225 && q < 0.9
-        // se la foto ravvicinata non è ancora arrivata si resta sullo zoom digitale, senza stacco a nero
-        const ok = !!M.ok[nome]
-        a = ok ? (q < 0.9 ? dolce(tratto(q, 0.03, 0.2)) : 0) : dolce(tratto(q, 0.03, 0.3)) * (1 - dolce(tratto(q, 0.84, 0.97)))
-        if (ok) taglio = campana(q, 0.225, 0.03) + campana(q, 0.9, 0.025)
-        if (vicina) {
-          stretta = d.n
-          if (ok) {
-            ott = 'Stretta'
-            acceso[j] = 1
-            vicini.current[j]?.style.setProperty('--fuoco', (1 - dolce(tratto(q, 0.225, 0.45))).toFixed(3))
-          } else ott = 'Ingrandimento'
-        }
+      // tutti e tre i dettagli: zoom digitale, stacco d'ottica, foto ravvicinata con i richiami
+      const nome = FOTO_VICINE[d.n]
+      const vicina = q > 0.225 && q < 0.9
+      // se la foto ravvicinata non è ancora arrivata si resta sullo zoom digitale, senza stacco a nero
+      const ok = !!M.ok[nome]
+      const a = ok ? (q < 0.9 ? dolce(tratto(q, 0.03, 0.2)) : 0) : dolce(tratto(q, 0.03, 0.3)) * (1 - dolce(tratto(q, 0.84, 0.97)))
+      if (ok) taglio = campana(q, 0.225, 0.03) + campana(q, 0.9, 0.025)
+      if (vicina) {
+        stretta = d.n
+        if (ok) {
+          ott = 'Stretta'
+          acceso[j] = 1
+          vicini.current[j]?.style.setProperty('--fuoco', (1 - dolce(tratto(q, 0.225, 0.45))).toFixed(3))
+        } else ott = 'Ingrandimento'
       }
       punta = 1 - tratto(q, 0.18, 0.24)
       rum += taglio * 0.6
@@ -665,12 +742,13 @@ export default function HudC() {
     const ridimensiona = () => {
       M.geo = null; M.vw = 0; if (M.occ) M.occ.chiave = ''; segn?.ridimensiona()
       if (M.t >= 0) applica(M.t)
-      misuraLinea(); crepa?.ridimensiona(); spinta?.ridimensiona()
+      misuraLinea(); crepa?.ridimensiona(); spinta?.ridimensiona(); bordoDx = 0
       if (!id) crepa?.pulisci()
     }
     addEventListener('resize', ridimensiona)
 
-    // precarico e viraggio: a due schermi di distanza si scaricano le tre foto, poi si virano una per volta
+    // precarico e viraggio: a due schermi di distanza si scaricano le quattro foto, poi si virano una per volta
+    // (prima quella che serve per il punto in cui si entra)
     const urls: string[] = []
     let vivo = true
     const precarica = new IntersectionObserver(async ([e]) => {
@@ -679,11 +757,12 @@ export default function HudC() {
       const R = el.getBoundingClientRect()
       const t = lim(-R.top / Math.max(R.height - innerHeight, 1))
       const lato = tocco || innerWidth < 820 ? 760 : 1152
-      const barile: Record<string, number> = { intera: 0.05, 'elmo-fronte': 0.11, propulsore: 0.11 }
-      const lista = t > D[2] - 0.05 ? ['propulsore', 'intera', 'elmo-fronte'] : t > D[0] - 0.08 ? ['elmo-fronte', 'intera', 'propulsore'] : ['intera', 'elmo-fronte', 'propulsore']
+      const lista = t > D[2] - 0.05 ? ['propulsore', 'intera', 'elmo-fronte', 'petto']
+        : t > D[1] - 0.05 ? ['petto', 'intera', 'propulsore', 'elmo-fronte']
+        : t > D[0] - 0.08 ? ['elmo-fronte', 'intera', 'petto', 'propulsore'] : ['intera', 'elmo-fronte', 'petto', 'propulsore']
       lista.forEach(n => { const im = new Image(); im.decoding = 'async'; im.src = img(n) })
       for (const nome of lista) {
-        const u = await vira(img(nome), lato, barile[nome])
+        const u = await vira(img(nome), nome === 'petto' ? Math.round(lato * 0.8) : lato, BARILE[nome], nome === 'petto' ? 0.15 : 0)
         if (!vivo) { if (u) URL.revokeObjectURL(u); return }
         if (u) { urls.push(u); setViste(o => ({ ...o, [nome]: u })) }
       }
@@ -821,7 +900,7 @@ export default function HudC() {
 
     // ── mirino: segue il puntatore con un'interpolazione rapidissima (≈ 30 ms); senza puntatore gira fra i punti d'interesse ──
     let mx = innerWidth / 2, my = innerHeight / 2, px = mx, py = my, mouse = false, ultimoTocco = -1e9
-    let auto = 0, autoT = 0, prec = 0, scritto = '', letto = '\u0000', versoL = '', gradi = -1, secondo = -1, passo = 0
+    let auto = 0, autoT = 0, prec = 0, scritto = '', letto = '\u0000', versoL = '', gradi = -1, secondo = -1, passo = 0, bordoDx = 0
     // ── lo scarto della figura (px): andata a tempo fisso (finisce prima che arrivi il colpo), ritorno con una molla smorzata ──
     const Sc = { tw: false, t0: 0, T: 0, x0: 0, y0: 0, tx: 0, ty: 0, vx: 0, vy: 0, rig: 90, sm: 1 }
     let sxScritto = ''
@@ -852,10 +931,8 @@ export default function HudC() {
       s.dataset.fonte = Q.fonte; delete s.dataset.spinta; delete s.dataset.colpito; delete s.dataset.scarto
       const lato = Q.fonte === 'dx' ? 'destra' : 'sinistra'
       if (daLato.current) daLato.current.textContent = 'Linea di mira · da ' + lato
-      if (rMiraT.current) rMiraT.current.textContent = 'Linea di mira · ' + lato
       if (rMiraV.current) rMiraV.current.textContent = 'Attenzione'
       if (rMira.current) rMira.current.dataset.st = '1'
-      if (rSpintaT.current) rSpintaT.current.textContent = 'Micropropulsori'
       if (rSpinta.current) rSpinta.current.dataset.st = '0'
       lineaA(lTraccia.current, 0, 0, 0, 0)
       metti('--al', 1); metti('--anti', 0); metti('--lin', 1)
@@ -875,7 +952,6 @@ export default function HudC() {
       lineaA(lMira.current, 0, 0, 0, 0); lineaA(lTraccia.current, 0, 0, 0, 0)
       if (rMira.current) rMira.current.dataset.st = '0'
       if (rSpinta.current) rSpinta.current.dataset.st = '0'
-      if (rSpintaT.current) rSpintaT.current.textContent = 'Micropropulsori'
       crepa?.pulisci(); spinta?.pulisci()
     }
     // l'elmo legge la mira prima dello sparo: P si fissa, si sceglie il lato, partono getto e scarto
@@ -894,7 +970,7 @@ export default function HudC() {
       lBersaglio.current?.setAttribute('transform', `translate(${Q.ax.toFixed(1)} ${Q.ay.toFixed(1)})`)
       if (daLato.current) daLato.current.textContent = 'Mira letta · scarto a ' + (sol.dx < 0 ? 'sinistra' : 'destra')
       if (rMiraV.current) rMiraV.current.textContent = 'Letta'
-      if (rSpintaT.current) rSpintaT.current.textContent = 'Micropropulsori · da ' + (lato === 'dx' ? 'destra' : 'sinistra')
+      if (rSpintaV.current) rSpintaV.current.textContent = lato === 'dx' ? 'Da destra' : 'Da sinistra'
       if (rSpinta.current) rSpinta.current.dataset.st = '2'
     }
     const sequenza = (now: number) => {
@@ -967,7 +1043,9 @@ export default function HudC() {
       mx += (px - mx) * k; my += (py - my) * k
       const tr = `translate3d(${mx.toFixed(1)}px,${my.toFixed(1)}px,0)`
       if (tr !== scritto && mirino.current) { scritto = tr; mirino.current.style.transform = tr }
-      const vs = mx > W - 220 ? 'sx' : ''
+      // la lettura si gira a sinistra prima di finire sotto la scheda di destra (bordo letto solo dopo un ridimensionamento)
+      if (!bordoDx) bordoDx = s.querySelector<HTMLElement>('.p-hudc-destra')?.getBoundingClientRect().left || W
+      const vs = mx > Math.min(W - 220, bordoDx - 190) ? 'sx' : ''
       if (vs !== versoL && mirino.current) { versoL = vs; if (vs) mirino.current.dataset.verso = vs; else delete mirino.current.dataset.verso }
 
       // scarto: andata a tempo (uscita rapida, nessun rimbalzo), poi la molla tiene la posizione e riporta al centro
@@ -1113,26 +1191,33 @@ export default function HudC() {
               <g className="bersaglio" ref={lBersaglio}><circle r={16} /><circle r={3} /></g>
             </svg>
 
-            {/* foto ravvicinate: cambio d'ottica; i marcatori sono quelli del dettaglio, non lo scheletro */}
+            {/* foto ravvicinate: cambio d'ottica; i marcatori sono quelli del dettaglio, non lo scheletro.
+                Ogni segno entra con il suo richiamo (stessa soglia --sg). */}
             <figure className="p-hudc-vicino" data-n="elmo" ref={e => { vicini.current[0] = e }} style={v({ '--cx': '45%', '--cy': '42%' })}>
               <img className={grezza('elmo-fronte')} src={foto('elmo-fronte')} width={1024} height={1024} loading="lazy" decoding="async"
                 data-nome="elmo-fronte" onLoad={() => pronta('elmo-fronte')}
                 alt="L'elmo dell'unità alleata da vicino: tre telecamere sulla fronte e la visiera con la linea rossa" />
-              <span className="p-hudc-segno cerchio" style={v({ left: '34.4%', top: '31.1%' })} />
-              <span className="p-hudc-segno cerchio" style={v({ left: '28.1%', top: '36%' })} />
-              <span className="p-hudc-segno cerchio" style={v({ left: '39.4%', top: '36.1%' })} />
-              <span className="p-hudc-nota" style={v({ left: '17%', top: '22%' })}>Telecamere · 3</span>
-              <span className="p-hudc-segno riga" style={v({ left: '25%', top: '51.3%', width: '38%' })} />
-              <span className="p-hudc-nota" style={v({ left: '25%', top: '55%' })}>Linea rossa</span>
-              <span className="p-hudc-segno scatola" style={v({ left: '54.5%', top: '64.5%', width: '9.5%', height: '13%' })} />
-              <span className="p-hudc-nota" style={v({ left: '54.5%', top: '79%' })}>Presa d’aria</span>
+              <span className="p-hudc-segno cerchio" style={{ ...segnoA(0.27), ...sul(BARILE['elmo-fronte'], 34.4, 31.1) }} />
+              <span className="p-hudc-segno cerchio" style={{ ...segnoA(0.27), ...sul(BARILE['elmo-fronte'], 28.1, 36) }} />
+              <span className="p-hudc-segno cerchio" style={{ ...segnoA(0.27), ...sul(BARILE['elmo-fronte'], 39.4, 36.1) }} />
+              <span className="p-hudc-segno scatola" style={{ ...segnoA(0.41), ...sul(BARILE['elmo-fronte'], 53.6, 64.6), width: '9.6%', height: '12.6%' }} />
+              <Richiami lista={RICHIAMI.elmo} b={BARILE['elmo-fronte']} />
+            </figure>
+            <figure className="p-hudc-vicino" data-n="petto" ref={e => { vicini.current[1] = e }} style={v({ '--cx': '50%', '--cy': '44%' })}>
+              <img className={grezza('petto')} src={foto('petto')} width={1024} height={1024} loading="lazy" decoding="async"
+                data-nome="petto" onLoad={() => pronta('petto')}
+                alt="Il petto dell'unità alleata da vicino: al centro la sede esagonale, con i contatti lungo i bordi" />
+              <svg className="p-hudc-segno sede" viewBox="0 0 100 100" preserveAspectRatio="none" style={segnoA(0.34)} aria-hidden="true">
+                <polygon points={SEDE} pathLength={1} />
+              </svg>
+              <Richiami lista={RICHIAMI.petto} b={BARILE.petto} />
             </figure>
             <figure className="p-hudc-vicino" data-n="palmo" ref={e => { vicini.current[2] = e }} style={v({ '--cx': '50%', '--cy': '55%' })}>
               <img className={grezza('propulsore')} src={foto('propulsore')} width={1024} height={1024} loading="lazy" decoding="async"
                 data-nome="propulsore" onLoad={() => pronta('propulsore')}
                 alt="Il palmo dell'unità alleata da vicino: il propulsore, un disco a palette" />
-              <span className="p-hudc-segno anello" style={v({ left: '50%', top: '58.1%' })} />
-              <span className="p-hudc-nota" style={v({ left: '61%', top: '70%' })}>Propulsore · palmo</span>
+              <span className="p-hudc-segno anello" style={{ ...segnoA(0.27), ...sul(BARILE.propulsore, 50, 58.1) }} />
+              <Richiami lista={RICHIAMI.palmo} b={BARILE.propulsore} />
             </figure>
             <div className="p-hudc-espo" aria-hidden="true" />
           </div>
@@ -1160,10 +1245,10 @@ export default function HudC() {
               <b>Registro</b>
               <ol>
                 {REGISTRO.map((r, i) => (
-                  <li key={r.testo} ref={e => { righe.current[i] = e }} data-st="0"><span>{r.testo}</span><i /><em>OK</em></li>
+                  <li key={r.testo} ref={e => { righe.current[i] = e }} data-st="0"><span>{r.testo}</span><i /><em>{r.esito}</em></li>
                 ))}
-                <li ref={rMira} data-st="0" className="mira"><span ref={rMiraT}>Linea di mira</span><i /><em ref={rMiraV}>Attenzione</em></li>
-                <li ref={rSpinta} data-st="0"><span ref={rSpintaT}>Micropropulsori</span><i /><em>OK</em></li>
+                <li ref={rMira} data-st="0" className="mira"><span>Linea di mira</span><i /><em ref={rMiraV}>Attenzione</em></li>
+                <li ref={rSpinta} data-st="0"><span>Spinta</span><i /><em ref={rSpintaV}>Da destra</em></li>
               </ol>
             </div>
 
@@ -1264,8 +1349,8 @@ export default function HudC() {
               </div>
               <div className="log" style={v({ '--n': NA + 0.6 })}>
                 <ol>
-                  {AVVIO.map((r, i) => (
-                    <li key={r} style={v({ '--i': i })}><s>{String(i + 1).padStart(2, '0')}</s><span>{r}</span><i /><b>OK</b></li>
+                  {AVVIO.map(([r, e], i) => (
+                    <li key={r} style={v({ '--i': i })}><s>{String(i + 1).padStart(2, '0')}</s><span>{r}</span><i /><b>{e}</b></li>
                   ))}
                 </ol>
               </div>

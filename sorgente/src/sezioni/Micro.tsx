@@ -53,18 +53,18 @@ function fasi(t: number) {
   else if (t >= 0.3) { const k = Math.min(t - 0.3, 0.11); fx = 1 - V_FRENA * 0.05 - V_FRENA * (k - k * k / 0.22); fv = 1 - k / 0.11 }
   F[2] = Math.max(0, fx); F[3] = fv
   F[4] = tratto(t, 0.26, 0.3); F[5] = 1 - tratto(t, 0.45, 0.48)
-  F[FF] = t > 0.3 && t < 0.41 ? lim((t - 0.3) / 0.008) * Math.sqrt(fv) : 0
+  F[FF] = t > 0.3 && t < 0.455 ? lim((t - 0.3) / 0.008) * Math.max(Math.sqrt(fv), 0.55) * (1 - tratto(t, 0.42, 0.455)) : 0
   // RADDRIZZANO: la figura si inclina, poi torna dritta con un piccolo assestamento (molla smorzata)
   const pR = tratto(t, 0.51, 0.62)
   F[6] = pR > 0 ? 8 * Math.exp(-4 * pR) * Math.cos(7 * pR) * (1 - tratto(pR, 0.85, 1)) : 8 * dolce(tratto(t, 0.465, 0.505))
   F[7] = tratto(t, 0.47, 0.5); F[8] = 1 - tratto(t, 0.63, 0.66); F[18] = tratto(t, 0.585, 0.62)
-  F[FR1] = pR > 0 && pR < 1 ? lim(pR * 30) * (1 - tratto(pR, 0.05, 0.4)) : 0
+  F[FR1] = pR > 0 && pR < 1 ? lim(pR * 30) * Math.max(1 - tratto(pR, 0.05, 0.4), 0.5) * (1 - tratto(pR, 0.82, 1)) : 0
   F[FR2] = pR > 0.3 && pR < 0.6 ? 0.7 * Math.sin(Math.PI * (pR - 0.3) / 0.3) : 0
   // TI TENGONO IN ASSE: entra la mira, la figura scarta con le gambe, i propulsori davanti la fermano senza sbandare
   F[LINEA] = tratto(t, 0.655, 0.705)
   const dS = tratto(t, 0.712, 0.75)
   F[10] = 1 - (1 - dS) ** 3
-  F[FS] = dS > 0.35 && dS < 1 ? lim((dS - 0.35) * 25) * Math.sqrt(1 - dS) : 0
+  F[FS] = dS > 0.35 && t < 0.86 ? lim((dS - 0.35) * 25) * Math.max(Math.sqrt(1 - dS), 0.5) * (1 - tratto(t, 0.8, 0.86)) : 0
   F[COLPO] = tratto(t, 0.735, 0.79); F[19] = F[COLPO]
   F[SPEGNI] = 1 - tratto(t, 0.86, 0.9)
   F[OMBRA] = dS > 0 ? 0.16 * (1 - tratto(t, 0.75, 0.81)) : 0
@@ -86,7 +86,7 @@ function tiroIn(p: number) {
   TR.mira = dolce(tratto(p, 0, 0.12)); TR.via = 1 - tratto(p, 0.52, 0.66)
   TR.colpo = tratto(p, 0.24, 0.5); TR.ombra = p > 0.2 && p < 0.62 ? 0.18 * (1 - tratto(p, 0.45, 0.62)) * tratto(p, 0.2, 0.26) : 0
 }
-const attivo = (t: number) => (t > 0.3 && t < 0.41) || (t > 0.51 && t < 0.62) || (t > 0.712 && t < 0.79) || (t > 0.93 && t < 0.985)
+const attivo = (t: number) => (t > 0.3 && t < 0.455) || (t > 0.51 && t < 0.62) || (t > 0.712 && t < 0.86) || (t > 0.93 && t < 0.985)
 
 // --- generatore deterministico: i punti cadono sempre negli stessi posti
 const caso = (seme: number) => () => {
@@ -287,7 +287,7 @@ export default function Micro() {
       const tL = TR.lancio, tB = TR.frena, avanti = tiro ? tiro.dir > 0 : true   // avanti: si sposta a destra, spingono quelli davanti
       const L = tiro ? 1 : L0                                         // durante un colpo si vedono tutti
       const momento = !fermo && tratto(t, 0.27, 0.3) > 0 && t < 0.99
-      const lato = Math.max(1.6, cw * 0.42)
+      const lato = Math.max(2, cw * 0.5)
       let accesi = 0
       for (let i = 0; i < P.n; i++) {
         const sg = P.soglia[i]; if (sg > L) continue
@@ -303,7 +303,7 @@ export default function Micro() {
         if (tB && (avanti ? u > 0.6 : u < 0.4) && tB > a) a = tB
         const lampo = L0 < 1 && sg <= L0 ? lim(1 - (L0 - sg) / 0.05) : 0
         const fuoco = a > lampo ? a : lampo
-        cx.fillStyle = AMBRA; cx.globalAlpha = momento ? 0.32 + 0.68 * a : 0.85
+        cx.fillStyle = AMBRA; cx.globalAlpha = momento ? 0.6 + 0.4 * a : 0.9
         cx.fillRect(x0 - lato / 2, y0 - lato / 2, lato, lato)
         if (fuoco > 0.02) {
           const R = cw * (1 + 2.2 * fuoco)
@@ -487,7 +487,7 @@ export default function Micro() {
 
             <div className="mc-m mc-fine">
               <p className="mc-salto">Sotto i piedi, una spinta in più per il salto.</p>
-              <p className="mc-volo">Non per volare.</p>
+              <p className="mc-volo">Sembra di volare.</p>
               <p className="mc-nota">Il palmo colpisce. Questi correggono. Decidi sempre tu.</p>
             </div>
           </>
@@ -534,7 +534,7 @@ export default function Micro() {
 
             <div className="mc-m mc-fine">
               <p className="mc-salto">Sotto i piedi, una spinta in più per il salto.</p>
-              <p className="mc-volo">Non per volare.</p>
+              <p className="mc-volo">Sembra di volare.</p>
               <p className="mc-nota">Il palmo colpisce. Questi correggono. Decidi sempre tu.</p>
             </div>
           </>
@@ -559,7 +559,7 @@ export default function Micro() {
             <li>Tu ti sposti.</li>
             <li>L’armatura accompagna il gesto.</li>
           </ul>
-          <p className="lead">Sotto i piedi, una spinta in più per il salto. Non per volare.</p>
+          <p className="lead">Sotto i piedi, una spinta in più per il salto. Sembra di volare.</p>
           <p className="piccolo">Il palmo colpisce. Questi correggono. Decidi sempre tu.</p>
         </div>
       )}
