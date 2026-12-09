@@ -56,7 +56,7 @@ const DUR_COLPO = 720, MAX_COLPI = 4
 // voci sui giunti (componente comune Voce): punto in % della figura del braccio
 const VOCI = [
   { x: 52.2, y: 16.3, lato: 'dx', lungo: 12, nome: 'Spalla', nota: 'motore' },
-  { x: 33.4, y: 45, lato: 'sx', lungo: 13, nome: 'Gomito', nota: 'motore' },
+  { x: 33.4, y: 45, lato: 'sx', lungo: 13, nome: 'Gomito', nota: 'motore e carica a gas' },
   { x: 43.4, y: 64.7, lato: 'dx', lungo: 16, nome: 'Griglie', nota: 'di raffreddamento' },
 ] as const
 // nascono una dopo l'altra mentre gli anelli si accendono, spariscono prima che il braccio esca
@@ -64,9 +64,9 @@ const VITA = (k: number): Vita => [0.07 + k * 0.0175, 0.12 + k * 0.0175, 0.17 + 
 
 // quando: ciò che funziona oggi con le batterie, e ciò che aspetta il nucleo
 const VERBI = [
-  { v: 'Scarica.', nota: 'energia alle armi compatibili', quando: 'Oggi', nucleo: false },
-  { v: 'Colpisce.', nota: 'peso a un colpo', quando: 'Oggi', nucleo: false },
-  { v: 'Accende l’aria.', nota: 'un impulso, un lampo azzurro, un’onda d’urto', quando: 'Con il nucleo', nucleo: true },
+  { v: 'Scarica.', nota: 'energia e mira alle armi compatibili', quando: 'Oggi', nucleo: false },
+  { v: 'Colpisce.', nota: 'una carica di idrogeno nel gomito spinge il colpo', quando: 'Oggi', nucleo: false },
+  { v: 'Accende l’aria.', nota: 'idrogeno dal palmo: un lampo azzurro, un’onda d’urto', quando: 'Oggi, a idrogeno', nucleo: true },
 ]
 
 /* ---------- Campo ASCII ---------- */
@@ -734,7 +734,7 @@ export default function Braccia() {
 
   return (
     <section ref={sez} className={'s-braccia' + (fermo ? ' is-fermo' : '')} id="braccia" data-n={fermo ? 3 : 0} aria-labelledby="braccia-titolo">
-      <h2 id="braccia-titolo" className="solo-lettori">Braccia e propulsore principale</h2>
+      <h2 id="braccia-titolo" className="solo-lettori">Braccia ed emettitore</h2>
       <div className="b-palco">
 
         {/* Tempo 1: il braccio */}
@@ -755,7 +755,7 @@ export default function Braccia() {
               <span className="b-meta b-meta-a">Non sollevano al posto tuo:</span>{' '}
               <span className="b-meta b-meta-b">sollevano con te.</span>
             </p>
-            <p className="b-nota">Un motore alla spalla, uno al gomito. Un condotto fino al palmo.</p>
+            <p className="b-nota">Un motore alla spalla, uno al gomito. Un condotto porta l’idrogeno a gomito e palmo.</p>
           </div>
         </div>
 
@@ -764,7 +764,7 @@ export default function Braccia() {
           <div className="b-mano">
             <div className="b-scossa" ref={scossa}>
               <img src={img('propulsore')} width={1024} height={1024} loading="lazy" decoding="async"
-                alt="La mano dell'armatura aperta, palmo in vista, con il propulsore principale a disco al centro" />
+                alt="La mano dell'armatura aperta, palmo in vista, con l'emettitore a disco al centro" />
               <canvas ref={tela} className="b-tela" aria-hidden="true" />
               {TEL && (
                 <button type="button" className="b-tocca" onClick={spara} aria-label="Fai partire un colpo dal palmo">
@@ -778,7 +778,7 @@ export default function Braccia() {
             <div className="b-tel">
               <div className="b-tc b-tc-a" ref={n => { schermate.current[0] = n }}>
                 <p className="eyebrow">Attacco</p>
-                <p className="b-tg"><span>Nel palmo,</span> <span>il propulsore principale.</span></p>
+                <p className="b-tg"><span>Nel palmo,</span> <span>l’emettitore.</span></p>
               </div>
               <div className="b-tc b-tc-b" ref={n => { schermate.current[1] = n }}>
                 <p className="b-tg"><span>Non serve a volare.</span> <span className="b-ambra">Serve a colpire.</span></p>
@@ -788,14 +788,14 @@ export default function Braccia() {
                   <p className="b-tn"><b>0{k + 1}</b> / 03 · <span>{x.quando}</span></p>
                   <p className="b-tg">{x.v}</p>
                   <p className="b-tx">{x.nota.charAt(0).toUpperCase() + x.nota.slice(1)}.</p>
-                  {x.nucleo && <p className="b-tx b-ta">Chiede più energia di quanta ne dia un modulo.</p>}
+                  {x.nucleo && <p className="b-tx b-ta">Oggi a colpi contati. Con il nucleo, senza contarli.</p>}
                 </div>
               ))}
             </div>
           )}
           <div className="b-testo2">
             <p className="eyebrow">Attacco</p>
-            <p className="b-titolo2">Nel palmo. Il propulsore principale.</p>
+            <p className="b-titolo2">Nel palmo. L’emettitore.</p>
             <p className="b-corpo">Non serve a volare. Serve a colpire.</p>
             <ol className="b-verbi">
               {VERBI.map(x => (
@@ -805,7 +805,7 @@ export default function Braccia() {
                 </li>
               ))}
             </ol>
-            <p className="b-attesa">Chiede più energia di quanta ne dia un modulo. Aspetta il nucleo.</p>
+            <p className="b-attesa">Oggi a colpi contati. Con il nucleo, senza contarli.</p>
           </div>
         </div>
 

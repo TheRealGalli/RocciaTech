@@ -488,7 +488,7 @@ export default function Micro() {
             <div className="mc-m mc-fine">
               <p className="mc-salto">Sotto i piedi, una spinta in più per il salto.</p>
               <p className="mc-volo">Sembra di volare.</p>
-              <p className="mc-nota">Il palmo colpisce. Questi correggono. Decidi sempre tu.</p>
+              <p className="mc-nota">Il palmo colpisce. Questi correggono, anche la mira. Decidi sempre tu.</p>
             </div>
           </>
         )}
@@ -535,7 +535,7 @@ export default function Micro() {
             <div className="mc-m mc-fine">
               <p className="mc-salto">Sotto i piedi, una spinta in più per il salto.</p>
               <p className="mc-volo">Sembra di volare.</p>
-              <p className="mc-nota">Il palmo colpisce. Questi correggono. Decidi sempre tu.</p>
+              <p className="mc-nota">Il palmo colpisce. Questi correggono, anche la mira. Decidi sempre tu.</p>
             </div>
           </>
         )}
@@ -560,7 +560,7 @@ export default function Micro() {
             <li>L’armatura accompagna il gesto.</li>
           </ul>
           <p className="lead">Sotto i piedi, una spinta in più per il salto. Sembra di volare.</p>
-          <p className="piccolo">Il palmo colpisce. Questi correggono. Decidi sempre tu.</p>
+          <p className="piccolo">Il palmo colpisce. Questi correggono, anche la mira. Decidi sempre tu.</p>
         </div>
       )}
     </section>

@@ -36,7 +36,7 @@ const AVVIO: [string, string][] = [
   ['Elmo · alimentazione', 'Accesa'], ['Telecamere · fronte', '3/3'], ['Micro telecamere', '360°'], ['Schermi · occhi', '2/2'],
   ['Voce · microfono', 'In ascolto'], ['Ventola · nuca', 'Attiva'], ['Tuta · sensori nella trama', 'Attivi'],
   ['Giunti · braccia', 'Motori pronti'], ['Giunti · gambe', 'Motori pronti'], ['Modulo energia · petto', 'Inserito'],
-  ['Batterie · schiena', '2/2'], ['Propulsori · palmi', 'Pronti'], ['Diffusori · colletto', 'Corona'],
+  ['Batterie · schiena', '2/2'], ['Emettitori · palmi', 'Pronti'], ['Diffusori · colletto', 'Corona'],
 ]
 const NA = AVVIO.length
 
@@ -83,7 +83,7 @@ const filo = (e: Etichetta) => {
 // ── zone sensibili per il mirino (pixel della foto): la prima che contiene il punto vince ─────
 type Zona = { n: string; c?: readonly [number, number, number]; r?: readonly [number, number, number, number] }
 const ZONE: Zona[] = [
-  { n: 'Palmo · propulsore', c: [667, 240, 50] },
+  { n: 'Palmo · emettitore', c: [667, 240, 50] },
   { n: 'Elmo · telecamere', r: [362, 52, 504, 228] },
   { n: 'Sede · petto', r: [356, 276, 424, 348] },
   { n: 'Spalla', c: [296, 290, 40] }, { n: 'Spalla', c: [560, 262, 42] },
@@ -179,8 +179,8 @@ const SCHEDE: Scheda[] = [
     righe: ['Tre telecamere sulla fronte.', 'Visiera scura, una linea rossa.', 'Prese d’aria sulle guance.'], esito: 'Telecamere · 3 attive' },
   { n: 'petto', titolo: 'Dettaglio 02 · Sede nel petto', a: g(1, 0), b: g(2, 0) + F, s: g(1, 0.04), e: g(1, 0.56),
     righe: ['Composito di grafene.', 'Al centro, una sede esagonale.', 'Oggi ci entra un modulo di energia.'], esito: 'Sede · modulo di energia' },
-  { n: 'palmo', titolo: 'Dettaglio 03 · Propulsore', a: g(2, 0), b: M0 + F, s: g(2, 0.04), e: g(2, 0.56),
-    righe: ['Il propulsore principale.', 'Non serve a volare. Serve a colpire.', 'Scarica energia alle armi compatibili.'], esito: 'Propulsore · pronto' },
+  { n: 'palmo', titolo: 'Dettaglio 03 · Emettitore', a: g(2, 0), b: M0 + F, s: g(2, 0.04), e: g(2, 0.56),
+    righe: ['L’emettitore.', 'Non serve a volare. Serve a colpire.', 'Dà energia e mira alle armi compatibili.'], esito: 'Emettitore · pronto' },
 ]
 const SCH_MIN = { a: M0, b: 0.9 }                 // la scheda della minaccia (contenuto a tempo, non battuto)
 // tempi di scrittura di una scheda: titolo, poi le righe una dopo l'altra, fino all'esito
@@ -199,11 +199,11 @@ const REGISTRO: Riga[] = [
   { testo: 'Sagoma · giunti', esito: 'Tracciata', a: 0.318, ok: 0.356 },
   { testo: 'Telecamere', esito: '3 attive', a: g(0, 0.04), ok: g(0, 0.56) },
   { testo: 'Sede · petto', esito: 'Modulo', a: g(1, 0.04), ok: g(1, 0.56) },
-  { testo: 'Propulsori · palmi', esito: 'Pronti', a: g(2, 0.04), ok: g(2, 0.56) },
+  { testo: 'Emettitori · palmi', esito: 'Pronti', a: g(2, 0.04), ok: g(2, 0.56) },
 ]
 
 const FOTO_VICINE: Record<string, string> = { elmo: 'elmo-fronte', petto: 'petto', palmo: 'propulsore' }
-const NOME_VICINO: Record<string, string> = { elmo: 'Elmo · telecamere', petto: 'Sede · petto', palmo: 'Palmo · propulsore' }
+const NOME_VICINO: Record<string, string> = { elmo: 'Elmo · telecamere', petto: 'Sede · petto', palmo: 'Palmo · emettitore' }
 
 /* ── i richiami sulle foto ravvicinate (1024×1024; coordinate in % della foto, misurate sull'immagine) ──────
    e = dove sta l'etichetta; m = da che lato del punto e si apre l'etichetta: sx (finisce in e), dx (comincia in e),
@@ -233,7 +233,7 @@ const RICHIAMI: Record<'elmo' | 'petto' | 'palmo', Richiamo[]> = {
   ],
   palmo: [
     // l'anello esterno del disco
-    { testo: 'Propulsore', e: [65, 72], m: 'dx', f: [[65, 72], [62, 72], [56.9, 65]], a: 0.27 },
+    { testo: 'Emettitore', e: [65, 72], m: 'dx', f: [[65, 72], [62, 72], [56.9, 65]], a: 0.27 },
     // le palette, sul lato basso a sinistra del disco
     { testo: 'Disco a palette', e: [29, 81], m: 'sx', f: [[29, 81], [32, 81], [45.6, 61.6]], a: 0.34 },
     // il giunto medio dell'indice
@@ -1215,7 +1215,7 @@ export default function HudC() {
             <figure className="p-hudc-vicino" data-n="palmo" ref={e => { vicini.current[2] = e }} style={v({ '--cx': '50%', '--cy': '55%' })}>
               <img className={grezza('propulsore')} src={foto('propulsore')} width={1024} height={1024} loading="lazy" decoding="async"
                 data-nome="propulsore" onLoad={() => pronta('propulsore')}
-                alt="Il palmo dell'unità alleata da vicino: il propulsore, un disco a palette" />
+                alt="Il palmo dell'unità alleata da vicino: l'emettitore, un disco a palette" />
               <span className="p-hudc-segno anello" style={{ ...segnoA(0.27), ...sul(BARILE.propulsore, 50, 58.1) }} />
               <Richiami lista={RICHIAMI.palmo} b={BARILE.propulsore} />
             </figure>

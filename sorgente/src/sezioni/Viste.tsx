@@ -31,11 +31,10 @@ const PETTO = { x: 0.5, y: 0.285 }
 // Etichette delle placche nella foto «esploso»: punto sulla placca (frazioni della foto) e lato del filo.
 const PLACCHE = [
   { x: 0.60, y: 0.10, d: 1, n: 'elmo' },
-  { x: 0.29, y: 0.22, d: -1, n: 'spalla' },
-  { x: 0.17, y: 0.42, d: -1, n: 'avambraccio' },
-  { x: 0.85, y: 0.52, d: 1, n: 'guanto' },
-  { x: 0.30, y: 0.57, d: -1, n: 'coscia' },
-  { x: 0.72, y: 0.75, d: 1, n: 'stinco' },
+  { x: 0.30, y: 0.24, d: -1, n: 'motore · spalla' },
+  { x: 0.24, y: 0.355, d: -1, n: 'colpo · gomito' },
+  { x: 0.845, y: 0.53, d: 1, n: 'emettitore · palmo' },
+  { x: 0.655, y: 0.69, d: 1, n: 'motore · ginocchio' },
 ]
 
 const Intestazione = () => (

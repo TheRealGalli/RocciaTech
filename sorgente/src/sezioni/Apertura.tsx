@@ -21,7 +21,7 @@ const GIA = 3                                   // «L’armatura del King.» è
 const ETICHETTE = [
   { n: 1, x: 50, y: 15.8, lato: 'sx', lungo: 34, nome: 'Elmo', nota: 'Tre occhi, nessuna finestra' },
   { n: 2, x: 47.3, y: 29.8, lato: 'sx', lungo: 33, nome: 'Sede esagonale', nota: 'Aspetta il nucleo' },
-  { n: 3, x: 74, y: 24.6, lato: 'dx', lungo: 28, nome: 'Propulsore nel palmo', nota: 'Il principale. Serve a colpire' },
+  { n: 3, x: 74, y: 24.6, lato: 'dx', lungo: 28, nome: 'Emettitore nel palmo', nota: 'Serve a colpire' },
 ] as const
 // su schermo largo i cartellini di sinistra non stanno all'altezza del loro punto (coprirebbero «FANTERIA»):
 // vanno impilati nello spazio libero sotto il titolo, a sinistra della figura, allineati sul bordo destro
@@ -75,7 +75,7 @@ function AperturaLarga() {
         </div>
 
         <div className="ap-testo">
-          <span className="eyebrow">RocciaTech · Fanteria 01</span>
+          <span className="eyebrow">Fanteria antidrone</span>
           <div className="ap-zona">
             <p className="ap-frase">
               {PAROLE.map((p, k) => <span key={k} style={{ '--k': k } as CSSProperties}>{p} </span>)}
@@ -133,7 +133,7 @@ function useMisure(sez: RefObject<HTMLElement | null>, scena: RefObject<HTMLElem
    di Safari entra o esce non cambia nulla. */
 const TEMPI = [
   { k: 'Di che cosa è fatta', h: 'Placche e tuta\ndi grafene.', p: 'Le placche sembrano ferro: sono leggere e più dure dell’acciaio. Sotto, una maglia che si piega come un tessuto e non si taglia.' },
-  { k: 'Come si muove', h: 'Cammina.\nNon vola.', p: 'Motori alle giunture. Nei palmi, spinte brevi: frenano, raddrizzano, danno peso a un colpo.' },
+  { k: 'Come si muove', h: 'Cammina.\nNon vola.', p: 'Motori alle giunture. Nel gomito, una carica a gas dà peso al colpo. L’arma mira insieme all’elmo.' },
 ] as const
 // linea del tempo (t della scena)
 const TT = {
@@ -217,7 +217,7 @@ function AperturaTel() {
         </div>
 
         <header className="apt-testa">
-          <span className="eyebrow">RocciaTech · Fanteria 01</span>
+          <span className="eyebrow">Fanteria antidrone</span>
           <h1 className="apt-titolo" aria-label="Fanteria 01">
             <span aria-hidden="true">Fanteria</span>
             <span aria-hidden="true">01</span>
