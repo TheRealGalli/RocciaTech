@@ -13,7 +13,7 @@ import './energia.css'
    Niente setState: la funzione scrive variabili CSS e classi direttamente sui nodi. */
 
 // Esagono attorno alla sede, in pixel dell'immagine modulo-energia (1024×1024), misurato sulla foto.
-const ESAGONO = 'M397 275 L558 275 L600 398 L558 521 L397 523 L320 404 Z'
+const ESAGONO = 'M404 280 L538 281 L592 383 L516 519 L389 512 L331 380 Z'
 // Sei contatti di rame sui lati della sede, in senso orario dall'alto.
 const CONTATTI: [number, number][] = [[475, 313], [540, 340], [535, 450], [455, 498], [385, 440], [400, 338]]
 // Le due batterie sulla schiena, in pixel dell'immagine retro (864×1152): x, y, larghezza, altezza.
