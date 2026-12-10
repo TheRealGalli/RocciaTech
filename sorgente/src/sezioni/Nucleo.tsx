@@ -135,7 +135,7 @@ const w = (x: number) => x / VV                     // x vh di scorrimento, in f
 const FRASI = [
   'Quel salto lo colma il nucleo.',
   'Oggi Fanteria 01 cammina. La sede tiene il modulo e aspetta.',
-  'Il giorno in cui il King inserirà il nucleo, il posto è già suo.',
+  'Il giorno in cui il nuovo King inserirà il nucleo, il posto è già suo.',
 ]
 
 // Posizione della sede nella foto `petto` (1024×1024), in frazioni del lato, misurata sulla foto:

@@ -11,9 +11,9 @@ import './apertura.css'
    la frase finisce di scriversi, poi cede il posto a tre etichette tecniche agganciate a punti della figura.
    Tutto il movimento è in CSS, guidato dalle variabili che fn scrive sul nodo della sezione. */
 
-const FRASE = 'L’armatura del King. Placche di grafene, motori alle giunture, un elmo che vede per te. Nel petto, una sede che aspetta.'
+const FRASE = 'L’armatura del nuovo King. Placche di grafene, motori alle giunture, un elmo che vede per te. Nel petto, una sede che aspetta.'
 const PAROLE = FRASE.split(' ')
-const GIA = 3                                   // «L’armatura del King.» è già scritta all'arrivo
+const GIA = 4                                   // «L’armatura del nuovo King.» è già scritta all'arrivo
 
 /* Punti sulla figura, in percentuale del contenitore. La foto dentro Ascii occupa il 6..94% del contenitore,
    quindi un punto della foto (px, py) cade in 6 + 0.88·px. Misurati sull'immagine 864×1152:
@@ -218,7 +218,7 @@ function AperturaTel() {
   })
 
   return (
-    <section className="s-apertura s-apertura--tel" id="top" ref={ref} aria-label="Fanteria 01, l’armatura del King">
+    <section className="s-apertura s-apertura--tel" id="top" ref={ref} aria-label="Fanteria 01, l’armatura del nuovo King">
       <div className="apt-scena">
         <div className="apt-bagliore" aria-hidden="true" />
 
@@ -244,7 +244,7 @@ function AperturaTel() {
         <header className="apt-testa">
           <span className="eyebrow">Fanteria antidrone</span>
         </header>
-        <p className="apt-frase"><b>L’armatura del King.</b> Il King la mostra intera, poi la apre.</p>
+        <p className="apt-frase"><b>L’armatura del nuovo King.</b> Il nuovo King la mostra intera, poi la apre.</p>
 
         {TEMPI.map((x, k) => (
           <div key={k} className={`apt-tempo apt-tempo--${k}`}>

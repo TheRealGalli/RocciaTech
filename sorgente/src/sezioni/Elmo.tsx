@@ -326,7 +326,7 @@ function ElmoScena() {
         <div className="s-elmo__uno">
           <span className="eyebrow">Elmo · fuori</span>
           <h2 className="h2">Chiuso,<br />non ha finestre.</h2>
-          <p className="lead">Tre occhi sulla fronte guardano fuori; dentro, il King vede tutto. Visiera scura, una linea rossa, prese d’aria sulle guance.</p>
+          <p className="lead">Tre occhi sulla fronte guardano fuori; dentro, il nuovo King vede tutto. Visiera scura, una linea rossa, prese d’aria sulle guance.</p>
         </div>
 
         {/* tempo 2: dentro */}
@@ -368,7 +368,7 @@ function ElmoFermo() {
           <div>
             <span className="eyebrow">Elmo · fuori</span>
             <h2 className="h2">Chiuso,<br />non ha finestre.</h2>
-            <p className="lead">Tre occhi sulla fronte guardano fuori; dentro, il King vede tutto. Visiera scura, una linea rossa, prese d’aria sulle guance.</p>
+            <p className="lead">Tre occhi sulla fronte guardano fuori; dentro, il nuovo King vede tutto. Visiera scura, una linea rossa, prese d’aria sulle guance.</p>
             <ul className="s-elmo__elenco">{ETICHETTE.map(e => <li key={e.nome}>{e.nome} · {e.nota}</li>)}</ul>
           </div>
         </div>
@@ -406,7 +406,7 @@ function ElmoFermo() {
    useAvanza). Stesso t, stesso disegno: avanti e indietro è identico. Testi legati allo scorrimento (variabili --e/--u),
    nessuna transizione a tempo, nessun setState. Misure solo in svh e larghezza. Tela a densità ≤ 1,25, celle da 7px. */
 const VISTE_TEL = [
-  { tab: 'Fronte', k: 'Elmo · visiera chiusa', h: 'Chiuso,\nnon ha finestre.', p: 'Visiera scura, una linea rossa. Tre telecamere sulla fronte guardano fuori; dentro, il King vede tutto.' },
+  { tab: 'Fronte', k: 'Elmo · visiera chiusa', h: 'Chiuso,\nnon ha finestre.', p: 'Visiera scura, una linea rossa. Tre telecamere sulla fronte guardano fuori; dentro, il nuovo King vede tutto.' },
   { tab: 'Aperto', k: 'Elmo · visiera alzata', h: 'Uno schermo\nper occhio.', p: 'Sotto la visiera, due schermi e un microfono. I modelli di Roccia Industries girano dentro l’elmo: ascoltano e rispondono.' },
   { tab: 'Nuca', k: 'Elmo · dietro', h: 'Nessun\nangolo cieco.', p: 'Micro telecamere guardano dietro e ai lati: visione a 360 gradi. Si collega solo a RocciaNet: da fuori non entra nessuno.' },
 ] as const
