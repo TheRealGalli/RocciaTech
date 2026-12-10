@@ -27,8 +27,8 @@ const NUCA: Etichetta = { cam: [62.5, 19], fine: [93, 10], lato: 'dx', nome: 'Te
 const FRASI = [
   'Due schermi, uno per occhio.',
   'Un microfono. La voce gira dentro l’elmo.',
-  'L’elmo ascolta e risponde.',
-  'Connesso, ma decide da solo.',
+  'I modelli di Roccia girano qui dentro.',
+  'Fuori, solo RocciaNet. Nessuno entra.',
 ]
 
 // --- tempo 3: la scheda, una riga alla volta
@@ -41,7 +41,8 @@ const SCHEDA: [string, string][] = [
   ['Schermi', 'uno per occhio'],
   ['Voce', 'gira dentro l’elmo'],
   ['Micro telecamere', 'visione a 360 gradi'],
-  ['Rete', 'connessa'],
+  ['Modelli', 'di Roccia, in locale'],
+  ['Rete', 'solo RocciaNet'],
 ]
 const riga = ([k, v]: [string, string]) => `> ${k.toUpperCase().padEnd(18, '.')} ${v}`
 const NOTA3 = 'Altre non si vedono. Guardano dietro e ai lati, sempre. Nessun angolo cieco.'
@@ -406,8 +407,8 @@ function ElmoFermo() {
    nessuna transizione a tempo, nessun setState. Misure solo in svh e larghezza. Tela a densità ≤ 1,25, celle da 7px. */
 const VISTE_TEL = [
   { tab: 'Fronte', k: 'Elmo · visiera chiusa', h: 'Chiuso,\nnon ha finestre.', p: 'Visiera scura, una linea rossa. Tre telecamere sulla fronte guardano fuori; dentro, il King vede tutto.' },
-  { tab: 'Aperto', k: 'Elmo · visiera alzata', h: 'Uno schermo\nper occhio.', p: 'Sotto la visiera, due schermi e un microfono. La voce gira dentro l’elmo: ascolta e risponde.' },
-  { tab: 'Nuca', k: 'Elmo · dietro', h: 'Nessun\nangolo cieco.', p: 'Micro telecamere guardano dietro e ai lati: visione a 360 gradi. Connesso alla rete, ma decide da solo.' },
+  { tab: 'Aperto', k: 'Elmo · visiera alzata', h: 'Uno schermo\nper occhio.', p: 'Sotto la visiera, due schermi e un microfono. I modelli di Roccia Industries girano dentro l’elmo: ascoltano e rispondono.' },
+  { tab: 'Nuca', k: 'Elmo · dietro', h: 'Nessun\nangolo cieco.', p: 'Micro telecamere guardano dietro e ai lati: visione a 360 gradi. Si collega solo a RocciaNet: da fuori non entra nessuno.' },
 ] as const
 const VT = {
   arrivo: 0.085,                                   // l'arrivo finisce qui (comincia prima, mentre la sezione sale)

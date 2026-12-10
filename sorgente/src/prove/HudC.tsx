@@ -1296,7 +1296,7 @@ export default function HudC() {
             <dl className="p-hudc-dati dx">
               <div><dt>Ora</dt><dd ref={ora}>00:00:00</dd></div>
               <div><dt>Rotta</dt><dd ref={rotta}>000°</dd></div>
-              <div><dt>Rete</dt><dd>Connessa</dd></div>
+              <div><dt>Rete</dt><dd>RocciaNet</dd></div>
             </dl>
 
             {/* il mirino: croce sottile e cerchio, con la lettura accanto */}
