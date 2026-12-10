@@ -171,7 +171,10 @@ export default function HudB() {
 
     // ora vera, una volta al secondo, solo se la sezione si vede
     const scriviOra = () => { if (visibile && ora.current) ora.current.textContent = new Date().toTimeString().slice(0, 8) }
-    const orologio = setInterval(scriviOra, 1000)
+    // scheda nascosta: l'orologio si ferma
+    let orologio = 0
+    const avviaOra = () => { clearInterval(orologio); orologio = 0; if (!document.hidden) { scriviOra(); orologio = window.setInterval(scriviOra, 1000) } }
+    avviaOra(); document.addEventListener('visibilitychange', avviaOra)
     const io = new IntersectionObserver(([e]) => {
       visibile = e.isIntersecting
       if (visibile) { scriviOra(); s.sporco = true; sveglia() }
@@ -181,7 +184,7 @@ export default function HudB() {
     if (fermo) { s.t = T_FERMO; misura() }
 
     return () => {
-      ro.disconnect(); io.disconnect(); clearInterval(orologio)
+      ro.disconnect(); io.disconnect(); clearInterval(orologio); document.removeEventListener('visibilitychange', avviaOra)
       if (raf) cancelAnimationFrame(raf)
       box.removeEventListener('pointermove', pm); box.removeEventListener('touchstart', tm); box.removeEventListener('touchmove', tm)
       s.sveglia = () => {}

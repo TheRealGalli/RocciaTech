@@ -84,7 +84,7 @@ function Onde({ attive }: { attive: boolean }) {
     let ph = 0, prima = 0, raf = 0, ultimo = 0
 
     const misura = () => {
-      dpr = Math.min(2, devicePixelRatio || 1)
+      dpr = Math.min(1.5, devicePixelRatio || 1)
       W = cv.clientWidth; H = cv.clientHeight
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr)
       cols = Math.floor(W / cw); righe = Math.floor(H / ch)

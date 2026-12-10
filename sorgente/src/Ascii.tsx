@@ -22,7 +22,7 @@ export default function Ascii({ src, alt = '', className, proporzione = 1 }: { s
 
     // --- griglia: la foto rimpicciolita a una cella per pixel, poi un carattere per luminosità × alpha
     const misura = () => {
-      const dpr = Math.min(devicePixelRatio || 1, 2), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr)
+      const dpr = Math.min(devicePixelRatio || 1, 1.5), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr)
       if (!W || !H || !im.complete || !im.naturalWidth) return
       c.width = W; c.height = H
       col = Math.max(1, Math.round(W / (PASSO.x * dpr))); rig = Math.max(1, Math.round(H / (PASSO.y * dpr))); cw = W / col; ch = H / rig

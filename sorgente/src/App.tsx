@@ -37,8 +37,27 @@ function scaldaFoto() {
   setTimeout(prossima, 1200)
 }
 
+/* Le animazioni CSS delle sezioni lontane (più di uno schermo) si mettono in pausa: data-lontana sulla sezione,
+   la regola sta in base.css. Le sezioni arrivate dopo (la vista da dentro l'elmo è pigra) si osservano appena compaiono. */
+function pausaLontane() {
+  const main = document.querySelector('main'); if (!main || typeof IntersectionObserver !== 'function') return () => {}
+  const io = new IntersectionObserver(es => {
+    for (const e of es) (e.target as HTMLElement).toggleAttribute('data-lontana', !e.isIntersecting)
+  }, { rootMargin: '100% 0px' })
+  const osserva = () => { for (const s of main.querySelectorAll(':scope > section')) io.observe(s) }
+  const mo = new MutationObserver(osserva)
+  osserva(); mo.observe(main, { childList: true })
+  return () => { io.disconnect(); mo.disconnect() }
+}
+
 export default function App() {
   useEffect(() => { if (document.readyState === 'complete') scaldaFoto(); else addEventListener('load', scaldaFoto, { once: true }) }, [])
+  // parte qualche secondo dopo il caricamento, quando le animazioni d'entrata (anche quelle delle sezioni lontane) sono finite
+  useEffect(() => {
+    let via = () => {}
+    const id = setTimeout(() => { via = pausaLontane() }, 4000)
+    return () => { clearTimeout(id); via() }
+  }, [])
   const [sceso, setSceso] = useState(false)
   useEffect(() => {
     const leggi = () => setSceso(scrollY > 24)

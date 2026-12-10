@@ -250,6 +250,20 @@ if (typeof document !== 'undefined') {
     if (nascosta) { for (const f of FONDI) applicaFondo(f); smorza() }
     else if (attivo) { sveglia() }
   })
+  /* Uscita dalla pagina (anche verso un altro sito Roccia): fondi fermi e contesto sospeso subito, senza aspettare la dissolvenza.
+     Se si torna indietro dalla cache del browser, riparte come al ritorno sulla scheda. */
+  addEventListener('pagehide', () => {
+    nascosta = true
+    if (!ctx) return
+    for (const f of FONDI) { const v = vivi.get(f); if (v) { clearTimeout(v.stop); try { v.src.stop() } catch { /* già fermo */ } v.src.disconnect(); v.g.disconnect(); vivi.delete(f) } }
+    if (generale) { generale.gain.cancelScheduledValues(0); generale.gain.value = 0 }
+    if (ctx.state === 'running') void ctx.suspend()
+  })
+  addEventListener('pageshow', e => {
+    if (!e.persisted) return
+    nascosta = document.hidden
+    if (ctx && attivo && !nascosta) sveglia()
+  })
 
   /* Nella stessa visita (ricarica della pagina) la scelta resta: se era acceso, riparte al primo gesto,
      perché senza un gesto il browser non lo permette. In una visita nuova sessionStorage è vuoto: spento. */

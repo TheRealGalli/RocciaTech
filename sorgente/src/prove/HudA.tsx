@@ -311,8 +311,11 @@ export default function HudA() {
   // ora vera del dispositivo
   useEffect(() => {
     const scrivi = () => { if (ora.current) ora.current.textContent = new Date().toTimeString().slice(0, 8) }
-    scrivi(); const id = setInterval(scrivi, 1000)
-    return () => clearInterval(id)
+    // scheda nascosta: l'orologio si ferma; al ritorno riparte dall'ora giusta
+    let id = 0
+    const avvia = () => { clearInterval(id); id = 0; if (!document.hidden) { scrivi(); id = window.setInterval(scrivi, 1000) } }
+    avvia(); document.addEventListener('visibilitychange', avvia)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', avvia) }
   }, [])
 
   // motore del canvas: gira solo quando la sezione è vicina e l'interfaccia è accesa
@@ -323,7 +326,7 @@ export default function HudA() {
     scrivi(S.current)
     if (conta.current) conta.current.textContent = '00/' + N
     let w = 0, h = 0, mob = false
-    const dpr = Math.min(devicePixelRatio || 1, tocco ? 1.5 : 2)
+    const dpr = Math.min(devicePixelRatio || 1, 1.5)   // tela a tutto schermo: densità al massimo 1,5
     const g = { x: fermo ? -0.25 : 0, y: fermo ? 0.12 : 0 }
     const mira = { x: 0, y: 0 }
     let ultimo = -1e9, id = 0, vicino = false, prec = 0

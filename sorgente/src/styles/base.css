@@ -91,3 +91,6 @@ main{display:block}
    lo schermo il browser non sposta la pagina) e niente scorrimento «morbido» sul tocco, che su Safari può portare altrove. */
 html{overflow-anchor:none}
 @media(hover:none),(max-width:820px){html{scroll-behavior:auto}}
+
+/* sezioni lontane dallo schermo (data-lontana, da App.tsx): animazioni CSS in pausa, riprendono da dove erano */
+main>section[data-lontana] *,main>section[data-lontana] *::before,main>section[data-lontana] *::after{animation-play-state:paused!important}
