@@ -244,7 +244,7 @@ function AperturaTel() {
         <header className="apt-testa">
           <span className="eyebrow">Fanteria antidrone</span>
         </header>
-        <p className="apt-frase"><b>L’armatura del nuovo King.</b> Il nuovo King la mostra intera, poi la apre.</p>
+        <p className="apt-frase"><b>L’armatura del nuovo King.</b> Il King la mostra intera, poi la apre.</p>
 
         {TEMPI.map((x, k) => (
           <div key={k} className={`apt-tempo apt-tempo--${k}`}>

@@ -45,7 +45,7 @@ const Intestazione = () => (
   <header className="vi-testa">
     <span className="eyebrow">Da ogni lato</span>
     <h2 className="h2" id="viste-titolo">Niente da nascondere.</h2>
-    <p className="lead stretto vi-lead">Il nuovo King la mostra intera, poi la apre. Ogni pezzo ha un posto e un motivo.</p>
+    <p className="lead stretto vi-lead">Il King la mostra intera, poi la apre. Ogni pezzo ha un posto e un motivo.</p>
   </header>
 )
 
