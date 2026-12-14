@@ -1,18 +1,18 @@
 <p align="center">
-  <img src=".github/header.svg" alt="Roccia Tech: the vision of Roccia Industries, keeper of the gem of vision" width="100%">
+  <img src=".github/header.svg" alt="Roccia Tech: the vision of Roccia Industries, keeper of the Soul Gem" width="100%">
 </p>
 
 <p align="center">
   <a href="https://rocciatech.com"><img src="https://img.shields.io/badge/rocciatech.com-F28C28?style=for-the-badge&logoColor=white" alt="rocciatech.com"></a>
   <a href="https://github.com/TheRealGalli"><img src="https://img.shields.io/badge/part%20of-Roccia%20Industries-F28C28?style=for-the-badge&logo=github&logoColor=white" alt="Part of Roccia Industries"></a>
-  <img src="https://img.shields.io/badge/gem-vision-111111?style=for-the-badge" alt="Gem: vision">
+  <img src="https://img.shields.io/badge/gem-soul-111111?style=for-the-badge" alt="Gem: soul">
 </p>
 
 <h3 align="center">🔶 Every kingdom needs someone who sees further. This is it.</h3>
 
 ---
 
-Roccia Industries has six gems. **Roccia Tech holds the gem of vision.**
+Roccia Industries has six gems. **Roccia Tech holds the Soul Gem**: the vision that gives every piece a soul.
 
 Music makes it eternal, Games makes it playable, Tech makes you *see* what comes next and then builds it.
 **[rocciatech.com](https://rocciatech.com)** is where that vision goes on display: the King's first armor, piece by piece.
@@ -25,7 +25,7 @@ A helmet that sees for you. Three eyes on the forehead, micro cameras looking be
 inside, one per eye. **No windows, no blind spots, 360° vision.** Roccia's own models run inside the helmet, and the
 only link to the outside is RocciaNet: nobody gets in.
 
-That is the gem of vision, turned into gear.
+That is the vision, turned into gear. The soul is what wears it.
 
 ### 🛡️ Fanteria 01
 
@@ -85,4 +85,4 @@ Roccia means *rock*: the sword in the stone, built to last. Six gems, one crown.
 
 </details>
 
-<p align="center"><sub>© Roccia Industries · one gem, one vision.</sub></p>
+<p align="center"><sub>© Roccia Industries · one soul, one vision.</sub></p>
