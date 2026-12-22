@@ -94,3 +94,5 @@ html{overflow-anchor:none}
 
 /* sezioni lontane dallo schermo (data-lontana, da App.tsx): animazioni CSS in pausa, riprendono da dove erano */
 main>section[data-lontana] *,main>section[data-lontana] *::before,main>section[data-lontana] *::after{animation-play-state:paused!important}
+.ri p.ri-nome > a{color:inherit;font:inherit;letter-spacing:inherit;text-decoration:none;text-underline-offset:.28em;pointer-events:auto}
+.ri p.ri-nome > a:hover,.ri p.ri-nome > a:focus-visible{text-decoration:underline}

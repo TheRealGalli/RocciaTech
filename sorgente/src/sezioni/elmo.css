@@ -186,3 +186,4 @@
     font-size:clamp(30px,9.4vw,46px)}
   .s-elmo--tel .s-elmo__fine span{clip-path:inset(-10% calc((1 - var(--fine)) * 100%) -10% 0); transform:none}
 }
+.s-elmo__p a{pointer-events:auto;color:inherit;text-decoration:underline;text-underline-offset:.15em}

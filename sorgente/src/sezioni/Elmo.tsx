@@ -407,7 +407,7 @@ function ElmoFermo() {
    nessuna transizione a tempo, nessun setState. Misure solo in svh e larghezza. Tela a densità ≤ 1,25, celle da 7px. */
 const VISTE_TEL = [
   { tab: 'Fronte', k: 'Elmo · visiera chiusa', h: 'Chiuso,\nnon ha finestre.', p: 'Visiera scura, una linea rossa. Tre telecamere sulla fronte guardano fuori; dentro, il King vede tutto.' },
-  { tab: 'Aperto', k: 'Elmo · visiera alzata', h: 'Uno schermo\nper occhio.', p: 'Sotto la visiera, due schermi e un microfono. I modelli di Roccia Industries girano dentro l’elmo: ascoltano e rispondono.' },
+  { tab: 'Aperto', k: 'Elmo · visiera alzata', h: 'Uno schermo\nper occhio.', p: <>Sotto la visiera, due schermi e un microfono. I modelli di <a href="https://rocciaindustries.com/">Roccia Industries</a> girano dentro l’elmo: ascoltano e rispondono.</> },
   { tab: 'Nuca', k: 'Elmo · dietro', h: 'Nessun\nangolo cieco.', p: 'Micro telecamere guardano dietro e ai lati: visione a 360 gradi. Si collega solo a RocciaNet: da fuori non entra nessuno.' },
 ] as const
 const VT = {
@@ -526,6 +526,7 @@ function ElmoTel() {
       if (!n) return
       const [a, b, c2, d] = VT.testi[k]
       const e = dolce(tratto(t, a, b)), u = dolce(tratto(t, c2, d))
+      if (k === 1) n.toggleAttribute('inert', e < 0.75 || u > 0.5)
       metti(n, '--e', e, 'e' + k); metti(n, '--u', u, 'u' + k)
     })
     const k = vistaDi(pA + pB)
