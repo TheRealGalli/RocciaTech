@@ -13,10 +13,43 @@ type Strand = {
   points: Float32Array
   length: number
   link: HTMLElement
-  lane: number
+  index: number
 }
 
-const lifetime = 155
+const lifetime = 150
+const samples = 160
+// Music, Games, Cards, Elixir, Karats, Tech. The last pulse finishes
+// exactly at the end of the scroll, even when it takes several swipes.
+const launches = [0, 0.084, 0.144, 0.228, 0.312, 0.39]
+function distance(strand: Strand, progress: number) {
+  const start = launches[strand.index]
+  const phase = tratto(progress, start, start + 0.61)
+  if (phase === 1) return strand.length
+  const sample = phase * samples
+  const i = Math.floor(sample)
+  const k = i * 3 + 2
+  return strand.points[k] + (strand.points[k + 3] - strand.points[k]) * (sample - i)
+}
+
+// A different refraction for each colour. It dies away before the
+// straight laser strike, so every path still ends at its own gem.
+function signature(index: number, t: number) {
+  const a = PI * t
+  switch (index) {
+    case 0:
+      return sin(4 * a)
+    case 1:
+      return Math.asin(sin(7 * a))
+    case 2:
+      return -sin(a)
+    case 3:
+      return sin(3 * a) + 0.4 * sin(6 * a)
+    case 4:
+      return Math.abs(sin(4 * a))
+    default:
+      return sin(2 * a)
+  }
+}
 
 // Rasterise one small soft point per colour. The curve is only a lookup
 // table for motion and never gets painted onto the page.
@@ -35,20 +68,32 @@ function spark(color: string) {
   return sprite
 }
 
-function trace(link: HTMLElement, lane: number, x: number, y: number, tx: number, ty: number): Strand {
-  const n = 96,
+function trace(
+  link: HTMLElement,
+  index: number,
+  x: number,
+  y: number,
+  tx: number,
+  ty: number,
+  lowerRow: boolean,
+): Strand {
+  const n = samples,
     points = new Float32Array((n + 1) * 3)
   points[0] = x
   points[1] = y
   const drop = ty - y
-  const bend = min(drop * 0.19, 68)
+  const amplitude = min(drop * 0.046, 17)
   let length = 0
   for (let i = 1; i <= n; i++) {
     const t = i / n,
-      u = 1 - t,
+      u = min(1, t / 0.66),
       k = i * 3
-    const px = x + (tx - x) * dolce(t) + 3 * t * u * u * bend
-    const py = y + drop * (t + 0.14 * sin(t * 2 * PI) * (0.6 + 0.4 * lane))
+    const wave = amplitude * sin(PI * u) ** 2 * signature(index, u)
+    const py = y + drop * (0.38 * (1 - (1 - t) ** 3) + 0.62 * t ** 5) + wave
+    // Leave the upper gem clear on a two-row footer. Turn into the
+    // target column in the gap between rows.
+    const inset = lowerRow ? 13 * dolce(tratto(ty - py, 8, 39)) : 0
+    const px = x + (tx - inset - x) * dolce(u) + wave
     length += Math.hypot(px - points[k - 3], py - points[k - 2])
     points[k] = px
     points[k + 1] = py
@@ -62,7 +107,7 @@ function trace(link: HTMLElement, lane: number, x: number, y: number, tx: number
     points,
     length,
     link,
-    lane,
+    index,
   }
 }
 
@@ -72,8 +117,13 @@ function packet(g: CanvasRenderingContext2D, strand: Strand, now: number, power:
   const { head, speed, length, points, sprite, moved } = strand
   const age = (now - moved) / lifetime
   if (age >= 1) return false
-  const tail = min(76, length * 0.17, speed * lifetime)
-  const count = min(18, Math.ceil(tail / 3))
+  const tail = min(136, length * 0.36, speed * lifetime)
+  const count = Math.ceil(tail / 3)
+  let tipX = 0,
+    tipY = 0,
+    endX = 0,
+    endY = 0
+  g.beginPath()
   let k = points.length - 3
   for (let i = 0; i <= count; i++) {
     const f = i / max(1, count)
@@ -85,10 +135,31 @@ function packet(g: CanvasRenderingContext2D, strand: Strand, now: number, power:
     const v = tratto(dist, points[k - 1], points[k + 2])
     const x = points[k - 3] + v * (points[k] - points[k - 3])
     const y = points[k - 2] + v * (points[k + 1] - points[k - 2])
-    const r = (i === 0 ? 10 : 2.4 + 3.6 * light) * power
+    const r = (i === 0 ? 14 : 4 + 3.6 * light) * power
     g.globalAlpha = light * light
+    if (i === 0) {
+      tipX = x
+      tipY = y
+      g.moveTo(x, y)
+      g.drawImage(sprite, x - 1.75 * r, y - 2, 3.5 * r, 4)
+      g.drawImage(sprite, x - 2, y - r, 4, r * 2)
+    } else g.lineTo(x, y)
+    endX = x
+    endY = y
     g.drawImage(sprite, x - r, y - r, 2 * r, 2 * r)
   }
+  // The white core only covers the moving packet, never the full route.
+  const core = g.createLinearGradient(tipX, tipY, endX, endY)
+  core.addColorStop(0, '#fff')
+  core.addColorStop(0.85, '#fff0')
+  g.strokeStyle = core
+  g.lineWidth = 1.45 * power
+  g.globalAlpha = (1 - age) ** 2
+  g.stroke()
+  g.beginPath()
+  g.arc(tipX, tipY, 1.85 * power, 0, PI * 2)
+  g.fillStyle = '#fff'
+  g.fill()
   return true
 }
 
@@ -107,6 +178,8 @@ export default function Finale({ energy }: Score) {
     if (!g || !glasses || !gems.length) return
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     let strands: Strand[] = []
+    let canvasWidth = 0,
+      canvasHeight = 0
     let progress = 0,
       target = 0,
       last = 0,
@@ -146,6 +219,8 @@ export default function Finale({ energy }: Score) {
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
       canvas.hidden = false
+      canvasWidth = width
+      canvasHeight = height
       g.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0)
       // On phones, split neighbouring fibres into two rows per column.
       // Keep the arrival order independent of the order at the visor.
@@ -157,13 +232,14 @@ export default function Finale({ energy }: Score) {
         const origin = stacked ? (2 * (i % 3) + Math.floor(i / 3)) / (gems.length - 1) : lane
         const strand = trace(
           link,
-          lane,
+          i,
           lens.left - bounds.left + lens.width * (0.32 + 0.36 * origin),
           lens.top - top + lens.height * (0.61 + 0.083 * sin(PI * origin)),
           dot.left + dot.width / 2 - bounds.left,
           dot.top + dot.height / 2 - top,
+          stacked && dot.top - dots[0].top > 20,
         )
-        strand.head = strand.length * tratto(progress, 0.06 * lane, 0.74 + 0.26 * lane)
+        strand.head = distance(strand, progress)
         return strand
       })
     }
@@ -175,21 +251,20 @@ export default function Finale({ energy }: Score) {
         }
         if (!target || (!fading && progress === target)) return
         const dt = last ? min(0.042, (now - last) / 1000) : 1 / 60
-        progress = min(target, progress + dt * 1.12)
+        progress = min(target, progress + dt * 0.82)
         last = progress === target ? 0 : now
         const { attack, high, bass } = energy.current
         const power = 1 + 0.26 * attack + 0.08 * high + 0.14 * bass
-        if (fading) g.clearRect(0, 0, canvas.width, canvas.height)
+        if (fading) g.clearRect(0, 0, canvasWidth, canvasHeight)
         fading = false
         for (const strand of strands) {
-          const { link, lane, length } = strand
-          const t = tratto(progress, 0.06 * lane, 0.74 + 0.26 * lane)
-          const arrived = t === 1
+          const { link, length } = strand
+          const head = distance(strand, progress)
+          const arrived = head === length
           const lit = link.hasAttribute('data-lit')
           if (arrived !== lit) link.toggleAttribute('data-lit', arrived)
           // One pass per arrival. Music changes the brightness in flight
           // without restarting the comet after the gem has lit up.
-          const head = length * t
           if (head !== strand.head) {
             const step = head - strand.head
             strand.speed = Math.abs(step) / max(1, now - strand.moved)

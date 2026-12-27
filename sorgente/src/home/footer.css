@@ -72,9 +72,6 @@
   font-weight: inherit;
   letter-spacing: 0;
 }
-.tech-foot-owner span {
-  color: #f5f1ecda;
-}
 .tech-foot-gems {
   min-height: var(--band);
   padding-inline: var(--foot-edge);
@@ -95,9 +92,6 @@
     font-size: 3.1vw;
   }
   .tech-foot-owner {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1px;
     position: relative;
   }
   .tech-foot-owner a {
@@ -108,10 +102,6 @@
     content: '';
     position: absolute;
     inset: -5px 0;
-  }
-  .tech-foot-owner span {
-    font-size: clamp(8px, 2.1vw, 10px);
-    letter-spacing: 0.12em;
   }
   .tech-foot-gems {
     display: grid;

@@ -26,7 +26,6 @@ export default function Footer({ armor = false }: { armor?: boolean }) {
           <a href="https://rocciaindustries.com/">
             <b>©</b> Roccia Industries
           </a>
-          <span> · proprietà del nuovo King del Rap</span>
         </p>
         <nav className="tech-foot-legal" aria-label="Informative">
           <a href={B + 'privacy.html'}>Privacy</a>
