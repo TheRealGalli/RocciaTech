@@ -1,7 +1,10 @@
-import { lazy, Suspense, useEffect, useState, type CSSProperties, type ComponentType } from 'react'
+import Footer from './home/Footer'
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
+import './styles/base.css'
 import ClickSpark from './reactbits/ClickSpark/ClickSpark'
 import { B } from './roccia'
 import Apertura from './sezioni/Apertura'
+import Anatomia from './sezioni/Anatomia'
 import Viste from './sezioni/Viste'
 import Elmo from './sezioni/Elmo'
 import Strati from './sezioni/Strati'
@@ -23,7 +26,8 @@ const Dentro = lazy(prove[scelta] ?? prove[HUD])
 /* Telefono (schermo stretto, deciso al caricamento): il racconto si accorcia a sei sezioni. */
 const TELEFONO = matchMedia('(max-width: 820px)').matches
 
-// id="top" sta sulla prima sezione (Apertura)
+// L'introduzione originale rimane disponibile per il confronto.
+const Copertina = new URLSearchParams(location.search).get('intro') === 'originale' ? Apertura : Anatomia
 // Le foto si preparano prima che servano: una alla volta, a pagina ferma, così non si decodificano mentre si scorre.
 function scaldaFoto() {
   const foto = [...document.querySelectorAll<HTMLImageElement>('main img')]
@@ -51,6 +55,7 @@ function pausaLontane() {
 }
 
 export default function App() {
+  useEffect(() => { document.title = 'Fanteria 01 — Roccia Tech' }, [])
   useEffect(() => { if (document.readyState === 'complete') scaldaFoto(); else addEventListener('load', scaldaFoto, { once: true }) }, [])
   // parte qualche secondo dopo il caricamento, quando le animazioni d'entrata (anche quelle delle sezioni lontane) sono finite
   useEffect(() => {
@@ -68,10 +73,15 @@ export default function App() {
     <ClickSpark sparkColor={['#F28C28', '#ffffff']} sparkCount={10} sparkRadius={26} sparkSize={11} glow={0.6}>
       <header className={`nav${sceso ? ' is-scrolled' : ''}`}>
         <div className="nav-bar">
-          <a className="nav-brand" href="#top" aria-label="RocciaTech, torna all'inizio">
+          <a className="nav-brand" href="#top" aria-label="Fanteria 01, torna all’inizio">
             <img src={`${B}img/logo-roccia-tech.png?v=3`} alt="" width={32} height={32} />
-            <span>RocciaTech.com</span>
           </a>
+          <a className="nav-ritorno" href="./#sogno"><span aria-hidden="true">←</span> Roccia Tech</a>
+          <nav className="nav-capitoli" aria-label="Capitoli">
+            <a href={Copertina === Anatomia ? '#top' : '?armatura'}>Anatomia</a>
+            <a href="#lati">Racconto</a>
+            <a href="#nucleo">Nucleo</a>
+          </nav>
           <a className="nav-ig" href="https://www.instagram.com/therealgallo.recs/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" /></svg></a>
         </div>
       </header>
@@ -80,7 +90,7 @@ export default function App() {
         {TELEFONO ? (
           /* Telefono: nove sezioni, senza Energia (la sede la racconta il Nucleo) e senza la vista da dentro l'elmo. */
           <>
-            <Apertura />
+            <Copertina />
             <Viste />
             <Elmo />
             <Strati />
@@ -92,7 +102,7 @@ export default function App() {
           </>
         ) : (
           <>
-            <Apertura />
+            <Copertina />
             <Viste />
             <Elmo />
             <Strati />
@@ -107,17 +117,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="foot">
-        <p className="foot-motto">Il nuovo King non aspetta il futuro. Lo indossa.</p>
-        <div className="foot-bands"><i /><i /><i /><i /><div className="ri"><div className="ri-riga"><p className="ri-nome"><b>©</b><a href="https://rocciaindustries.com/">Roccia Industries</a><span> · proprietà del nuovo King del Rap</span></p><nav className="ri-legali" aria-label="Note legali"><a href="termini.html">Termini</a><a href="privacy.html">Privacy</a><a href="privacy.html#cookie">Cookie</a></nav></div><ul className="ri-gemme">
-          <li><a href="https://www.rocciamusic.com" style={{ '--g': '#28A833' } as CSSProperties} title="RocciaMusic.com · gemma del Tempo"><i />Music</a></li>
-          <li><a href="https://rocciagames.com" style={{ '--g': '#E3000F' } as CSSProperties} title="RocciaGames.com · gemma della Realtà"><i />Games</a></li>
-          <li><a href="https://rocciacards.com" style={{ '--g': '#47BCF6' } as CSSProperties} title="RocciaCards.com · gemma dello Spazio"><i />Cards</a></li>
-          <li><a href="https://rocciaelixir.com" style={{ '--g': '#A06BEB' } as CSSProperties} title="RocciaElixir.com · gemma del Potere"><i />Elixir</a></li>
-          <li><a href="https://rocciakarats.com" style={{ '--g': '#FFD23F' } as CSSProperties} title="RocciaKarats.com · gemma della Mente"><i />Karats</a></li>
-          <li><a href="./" aria-current="page" style={{ '--g': '#F28C28' } as CSSProperties} title="RocciaTech.com · gemma dell'Anima"><i />Tech</a></li>
-        </ul></div></div>
-      </footer>
+      <Footer armor />
     </ClickSpark>
   )
 }

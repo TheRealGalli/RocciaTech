@@ -21,9 +21,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .nav-bar{display:flex;align-items:center;gap:28px;height:51px;padding:0 48px}
 .nav-ig{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin-right:-12px;color:var(--ink);transition:color .25s var(--ease)}
 .nav-ig:hover{color:var(--anima)}
-.nav-brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;flex-shrink:0;height:32px}
+.nav-brand{display:inline-flex;align-items:center;flex-shrink:0;height:44px}
 .nav-brand img{width:32px;height:32px}
-.nav-brand span{font:900 18px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.01em;color:var(--ink)}
+.nav-ritorno{display:inline-flex;align-items:center;gap:8px;min-height:44px;white-space:nowrap;text-decoration:none;font:800 17px/1 var(--body);letter-spacing:-.02em;color:var(--ink);transition:color .2s}
+.nav-ritorno span{color:var(--anima);font:500 21px/1 var(--mono)}
+.nav-ritorno:hover,.nav-ritorno:focus-visible{color:var(--anima)}
 @media(max-width:900px){.nav-bar{padding:0 var(--pad)}}
 
 /* testi */
@@ -37,56 +39,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .blocco{max-width:760px;margin:0 auto;padding:clamp(64px,10vw,120px) var(--pad)}
 .blocco.largo{max-width:1180px}
 
-/* piè di pagina, uguale agli altri siti */
-.foot{position:relative;z-index:3;background:var(--bg)}
-.foot-motto{position:relative;z-index:4;display:flex;align-items:center;justify-content:flex-start;height:clamp(30px,5.4vw,84px);margin:0 0 calc(clamp(30px,5.4vw,84px) * -1);padding:0 clamp(16px,3vw,48px);max-width:none;font:400 clamp(12px,2.5vw,30px)/1 var(--display);letter-spacing:.03em;text-transform:uppercase;color:#0A0A0A;white-space:nowrap;pointer-events:none}
-.foot-bands{position:relative}
-.foot-bands>i{display:block;height:clamp(30px,5.4vw,84px)}
-.foot-bands>i:nth-child(1){background:var(--anima)}
-.foot-bands>i:nth-child(2){background:var(--a2)}
-.foot-bands>i:nth-child(3){background:var(--a3)}
-.foot-bands>i:nth-child(4){background:var(--a4)}
-/* Fasce di chiusura: una griglia di quattro righe uguali (--fh). Termini, Privacy e Cookie stanno uno per riga
-   nelle prime tre fasce, centrati in verticale nella propria fascia e allineati a destra sul margine della pagina;
-   la quarta resta senza link legali (su iPhone è la più scomoda da toccare). Testo scuro o bianco secondo il contrasto. */
-.ri{position:absolute;left:0;right:0;bottom:0;height:50%;z-index:3;display:grid;grid-template-rows:1fr 1fr;align-items:center;padding:0 clamp(16px,3vw,48px)}
-.ri p{margin:0;padding:0;max-width:none}
-.ri .ri-riga{display:block;text-align:center}
-.ri p.ri-nome{display:inline-flex;align-items:center;gap:.95em;vertical-align:middle;font:500 clamp(9px,1.5vw,12px)/1 'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.3em;text-transform:uppercase;color:#F5F1EC;white-space:nowrap}
-.ri p.ri-nome span{color:rgba(245,241,236,.62)}
-.ri p.ri-nome b{font-weight:500;font-size:1.25em;letter-spacing:0;line-height:1}
-.ri .ri-legali a{font:500 clamp(8.5px,1.05vw,10.5px)/1 'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;transition:color .2s}
-.ri .ri-gemme{display:flex;justify-content:center;align-items:center;gap:0 clamp(10px,2.6vw,24px);list-style:none;margin:0;padding:0}
-.ri .ri-gemme a,.ri .ri-gemme .ri-vuota{display:inline-flex;align-items:center;gap:8px;padding:6px 0;font:500 clamp(9px,1.4vw,11px)/1 'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:rgba(245,241,236,.66);text-decoration:none;transition:color .2s}
-.ri .ri-gemme li i{display:block;width:9px;height:9px;rotate:45deg;background:var(--g);box-shadow:0 0 0 1px rgba(0,0,0,.5),0 0 12px var(--g)}
-.ri .ri-gemme a:hover,.ri .ri-gemme a[aria-current]{color:#F5F1EC}
-.ri .ri-gemme .ri-vuota i{background:none;box-shadow:none;border:1px solid rgba(245,241,236,.38)}
-
-@media(max-width:820px){
-  .ri .ri-gemme a,.ri .ri-gemme .ri-vuota{gap:5px;letter-spacing:.08em}
-  .ri p.ri-nome span{display:none}
-}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-
-/* caricamento e utilità */
-main{display:block}
-.solo-lettori{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-/* fasce: un link legale per fascia (in coda, per vincere sulle regole della striscia) */
-.foot-bands{--fh:clamp(44px,5.4vw,84px);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,var(--fh)) calc(var(--fh) + env(safe-area-inset-bottom,0px))}
-.foot-bands>i{grid-column:1;height:auto}
-.foot-bands>i:nth-child(1){grid-row:1}.foot-bands>i:nth-child(2){grid-row:2}.foot-bands>i:nth-child(3){grid-row:3}.foot-bands>i:nth-child(4){grid-row:4}
-.foot-bands>.ri,.foot-bands .ri-riga{display:contents}
-.foot-bands .ri p.ri-nome{grid-column:1;grid-row:3;align-self:center;justify-self:center;z-index:3}
-.foot-bands .ri .ri-gemme{grid-column:1;grid-row:4;align-self:start;height:var(--fh);padding:0 clamp(16px,3vw,48px);z-index:3}
-.foot-bands .ri .ri-legali{position:static;grid-column:1;grid-row:1/4;justify-self:end;display:grid;grid-template-rows:repeat(3,var(--fh));align-items:stretch;justify-items:stretch;gap:0;margin-right:clamp(16px,3vw,48px);z-index:5}
-.foot-bands .ri .ri-legali a{display:flex;align-items:center;justify-content:flex-end;min-height:44px;padding:0 0 0 18px;font-size:clamp(10px,1.05vw,11px)}
-.foot-bands .ri .ri-legali a:nth-child(1){color:#0A0A0A}.foot-bands .ri .ri-legali a:nth-child(2){color:#0A0A0A}.foot-bands .ri .ri-legali a:nth-child(3){color:#FFFFFF}
-.foot-bands .ri .ri-legali a:hover,.foot-bands .ri .ri-legali a[aria-current]{text-decoration:underline;text-underline-offset:3px}
-.foot-motto{height:clamp(44px,5.4vw,84px);margin-bottom:calc(clamp(44px,5.4vw,84px) * -1)}
-@media(max-width:820px){.foot-bands .ri p.ri-nome{justify-self:start;margin-left:clamp(16px,3vw,48px)}.foot-motto{justify-content:flex-start;padding:0 clamp(16px,3vw,48px);font-size:3.1vw}}
-/* gemme-telefono: sul telefono l'ultima fascia è alta più del doppio e le gemme stanno su due file, grandi da toccare */
-@media(max-width:700px){.foot-bands{grid-template-rows:repeat(3,var(--fh)) calc(var(--fh)*2.5 + env(safe-area-inset-bottom,0px))}.foot-bands .ri .ri-gemme{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:center;justify-items:center;gap:0;height:calc(var(--fh)*2.5)}.foot-bands .ri .ri-gemme a,.foot-bands .ri .ri-gemme .ri-vuota{min-height:48px;padding:0 8px;gap:9px;font-size:13px;letter-spacing:.1em}.foot-bands .ri .ri-gemme li i{width:12px;height:12px}}
-
 /* Scorrimento col dito: la pagina non si riposiziona mai da sola. Niente ancoraggio automatico (se qualcosa cambia sopra
    lo schermo il browser non sposta la pagina) e niente scorrimento «morbido» sul tocco, che su Safari può portare altrove. */
 html{overflow-anchor:none}
@@ -94,5 +46,20 @@ html{overflow-anchor:none}
 
 /* sezioni lontane dallo schermo (data-lontana, da App.tsx): animazioni CSS in pausa, riprendono da dove erano */
 main>section[data-lontana] *,main>section[data-lontana] *::before,main>section[data-lontana] *::after{animation-play-state:paused!important}
-.ri p.ri-nome > a{color:inherit;font:inherit;letter-spacing:inherit;text-decoration:none;text-underline-offset:.28em;pointer-events:auto}
-.ri p.ri-nome > a:hover,.ri p.ri-nome > a:focus-visible{text-decoration:underline}
+
+.nav-capitoli{display:flex;align-items:center;gap:clamp(20px,3vw,54px);margin-left:auto}
+.nav-capitoli a{color:var(--ink2);text-decoration:none;font:500 12px/44px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.nav-capitoli a:hover,.nav-capitoli a:focus-visible{color:var(--anima)}
+.nav-capitoli+.nav-ig{margin-left:0}
+@media(max-width:720px){
+  .nav-bar{gap:14px}
+  .nav-ritorno{font-size:15px;gap:5px}
+  .nav-capitoli{gap:14px}
+  .nav-capitoli a{font-size:10px;letter-spacing:.05em}
+  .nav-capitoli a:first-child{display:none}
+}
+@media(max-width:490px){
+  .nav-bar{gap:10px}
+  .nav-capitoli a:last-child{display:none}
+  .nav-capitoli a[href="#lati"]::after{content:" ↓";color:var(--anima)}
+}

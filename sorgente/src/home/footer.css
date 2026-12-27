@@ -1,0 +1,146 @@
+.tech-foot {
+  --band: clamp(44px, 5.4vw, 84px);
+  --foot-edge: clamp(16px, 3vw, 48px);
+  position: relative;
+
+  background: #5c3008;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  color: #f5f1ec;
+  font: 500 clamp(10px, 1.05vw, 11px) / 1.2 var(--mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-align: left;
+}
+@media (max-height: 519px) {
+  .rt[data-started='true'] .tech-foot {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px));
+  }
+}
+.tech-foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  text-decoration: none;
+  color: inherit;
+}
+.tech-foot a:focus-visible,
+.rt .tech-foot a:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -1px;
+}
+.tech-foot a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tech-foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--band);
+  padding-inline: var(--foot-edge);
+  background: #f28c28;
+  color: #0a0a0a;
+}
+.tech-foot-row:nth-child(2) {
+  background: #96500f;
+  color: #fff;
+}
+.tech-foot-motto {
+  font:
+    400 clamp(12px, 2.5vw, 30px) / 1.12 Anton,
+    Impact,
+    sans-serif;
+  letter-spacing: 0.03em;
+}
+.tech-foot-legal,
+.tech-foot-gems {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2.6vw, 24px);
+}
+.tech-foot-owner {
+  display: flex;
+  align-items: center;
+  gap: 0.95em;
+  font-size: clamp(9px, 1.5vw, 12px);
+  letter-spacing: 0.3em;
+}
+.tech-foot-owner b {
+  font-size: 1.25em;
+  font-weight: inherit;
+  letter-spacing: 0;
+}
+.tech-foot-owner span {
+  color: #f5f1ecda;
+}
+.tech-foot-gems {
+  min-height: var(--band);
+  padding-inline: var(--foot-edge);
+  letter-spacing: 0.16em;
+}
+.tech-foot-gems a i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  rotate: 45deg;
+  background: var(--gem);
+  box-shadow:
+    0 0 0 1px #0008,
+    0 0 12px var(--gem);
+}
+@media (max-width: 700px) {
+  .tech-foot-motto {
+    font-size: 3.1vw;
+  }
+  .tech-foot-owner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    position: relative;
+  }
+  .tech-foot-owner a {
+    min-height: 20px;
+    font-size: 10px;
+  }
+  .tech-foot-owner a::after {
+    content: '';
+    position: absolute;
+    inset: -5px 0;
+  }
+  .tech-foot-owner span {
+    font-size: clamp(8px, 2.1vw, 10px);
+    letter-spacing: 0.12em;
+  }
+  .tech-foot-gems {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-content: center;
+    gap: 0;
+    min-height: calc(2.5 * var(--band));
+    font-size: clamp(11px, 3.3vw, 13px);
+    letter-spacing: 0.1em;
+  }
+  .tech-foot-gems a {
+    min-height: 48px;
+  }
+  .tech-foot-gems a i {
+    width: 12px;
+    height: 12px;
+  }
+}
+@media (max-width: 480px) {
+  .tech-foot {
+    letter-spacing: 0.08em;
+  }
+  .tech-foot-legal {
+    gap: 10px;
+    font-size: 9px;
+  }
+}
+.tech-foot-row > *,
+.tech-foot-gems a {
+  position: relative;
+  z-index: 4;
+}

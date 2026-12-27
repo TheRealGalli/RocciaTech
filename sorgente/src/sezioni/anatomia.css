@@ -1,0 +1,120 @@
+.s-anatomia{
+  position:relative;isolation:isolate;overflow:clip;
+  background:radial-gradient(ellipse 42% 76% at 64% 46%,#33373b 0%,#171a1e 44%,transparent 100%),linear-gradient(112deg,#080809,#0b0c0e 70%,#070709);
+}
+.s-anatomia::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background-image:linear-gradient(#fff1 1px,transparent 1px),linear-gradient(90deg,#fff1 1px,transparent 1px);
+  background-size:54px 54px;mask-image:radial-gradient(ellipse 41% 61% at 67% 49%,#000,transparent);
+}
+.s-anatomia button{padding:0;border:none;background:none;display:flex;align-items:center;justify-content:center}
+.s-anatomia .an-palco{
+  width:min(100%,1800px);min-height:max(100svh,690px);margin:auto;
+  display:grid;grid-template-columns:46% 54%;grid-template-rows:1fr auto 1fr auto 1fr auto;
+  padding:64px 6vw 0;
+}
+.s-anatomia .an-intro{grid-row:2;grid-column:1;z-index:1}
+.s-anatomia .eyebrow{font-size:clamp(11px,.94vw,14px);letter-spacing:.17em}
+.s-anatomia h1{font:400 min(8.7vw,156px)/1 var(--display);text-transform:uppercase;white-space:nowrap;letter-spacing:-.02em;margin:19px 0}
+.s-anatomia h1 span{color:var(--anima)}
+.s-anatomia .an-invito{font-size:clamp(17px,1.42vw,22px);color:var(--ink2);max-width:36ch;line-height:1.55}
+.s-anatomia .an-viste{display:flex;width:min(100%,376px);margin-top:clamp(20px,3.8vh,48px);border:1px solid #ffffff42;padding:4px;background:#090a0baa;border-radius:6px}
+.s-anatomia .an-viste button{flex:1;gap:12px;height:46px;border-radius:3px;font:500 13px var(--mono);letter-spacing:.09em;text-transform:uppercase}
+.s-anatomia .an-viste button:hover{background:#ffffff15}
+.s-anatomia .an-viste button[aria-pressed=true]{background:var(--anima);color:#110b04}
+.s-anatomia .an-tavola{position:relative;grid-column:2;grid-row:1/6;align-self:stretch}
+.s-anatomia .an-corpo{position:absolute;height:min(97%,54vw,1000px);aspect-ratio:2/3;top:50%;left:37%;translate:-50% -50%}
+.s-anatomia .an-corpo::before{content:"";position:absolute;bottom:-1%;left:5%;width:80%;height:8%;background:radial-gradient(ellipse,#000 0%,#0007 35%,transparent 69%);filter:blur(4px)}
+.s-anatomia .an-foto{position:absolute;inset:0;height:100%;width:100%;pointer-events:none;transition:opacity .32s ease}
+.s-anatomia .an-foto[aria-hidden=true]{opacity:0}
+.s-anatomia .an-asse{position:absolute;right:-3.6vw;top:4%;bottom:4%;width:15px;
+  background:repeating-linear-gradient(#ffffff55 0 1px,transparent 1px 60px),repeating-linear-gradient(#ffffff45 0 1px,transparent 1px 12px) right/5px 100% no-repeat}
+.s-anatomia .an-punti button{position:absolute;left:var(--px);top:var(--py);translate:0 -50%;right:calc(50% - min(29vw,510px));height:44px;color:#d4d4d5}
+.s-anatomia .an-punti button::before{content:"";height:1px;background:linear-gradient(90deg,#fff9,#fff4);flex:1;margin:0 12px 0 9px}
+.s-anatomia .an-punti i{position:absolute;left:-8px;width:16px;height:16px;border:1px solid #fff9;border-radius:50%;background:#000a;box-shadow:0 0 0 4px #0002}
+.s-anatomia .an-punti i::after{content:"";position:absolute;inset:4px;background:currentColor;border-radius:50%}
+.s-anatomia .an-punti i::before{content:"";position:absolute;inset:-13px}
+.s-anatomia .an-punti span{min-width:10.6em;text-align:left;font:500 clamp(11px,.94vw,15px)/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;text-shadow:0 1px 4px #050505}
+.s-anatomia .an-punti b{font-weight:500;opacity:.65;margin-right:1em}
+.s-anatomia .an-punti :is(button:hover,button[aria-pressed=true]){color:#ffa54c}
+.s-anatomia .an-punti :is(button:hover,button[aria-pressed=true])::before{background:var(--anima)}
+.s-anatomia .an-punti :is(button:hover,button[aria-pressed=true]) i{border-color:var(--anima);box-shadow:0 0 0 5px #f28c2838,0 0 16px #f28c2866}
+.s-anatomia .an-punti button[aria-pressed=true] b{opacity:1}
+.s-anatomia .an-info{grid-row:4;grid-column:1;width:min(94%,478px);border-top:1px solid #ffffff38;z-index:1}
+.s-anatomia .an-riga,.s-anatomia .an-fine,.s-anatomia .an-prova{display:flex;align-items:center;justify-content:space-between}
+.s-anatomia .an-riga,.s-anatomia .an-fine,.s-anatomia h3{font:500 12px/1.3 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#acaaab}
+.s-anatomia .an-riga{margin:4px 0 10px}
+.s-anatomia .an-riga b{font-weight:500;color:var(--anima)}
+.s-anatomia .an-frecce{display:flex;gap:2px;margin-right:-10px}
+.s-anatomia .an-frecce button,.s-anatomia .an-chiudi{width:44px;height:44px;color:var(--ink)}
+.s-anatomia .an-frecce button:hover,.s-anatomia .an-chiudi:hover{color:var(--anima);background:#fff1}
+.s-anatomia .an-scheda{display:grid;grid-template-columns:29% 1fr;gap:22px;align-items:start;min-height:154px}
+.s-anatomia h2{font:400 clamp(30px,2.4vw,42px)/1.1 var(--display);text-transform:uppercase;letter-spacing:.012em;color:var(--ink)}
+.s-anatomia .an-scheda p,.s-anatomia dialog p{margin-top:9px;color:var(--ink2);font-size:16px;line-height:1.5}
+.s-anatomia .an-mini{position:relative;overflow:hidden;border:1px solid #ffffff32;border-radius:3px}
+.s-anatomia .an-mini:hover{border-color:var(--anima)}
+.s-anatomia .an-mini svg{position:absolute;right:0;bottom:0;background:#080808de;color:var(--ink)}
+.s-anatomia .an-ritaglio{position:relative;width:100%;aspect-ratio:1;overflow:hidden;background:radial-gradient(ellipse at 50% 80%,#505860,#17191c)}
+.s-anatomia .an-ritaglio img{position:absolute;max-width:none;width:256%;height:auto}
+.s-anatomia .an-fine{grid-column:1/-1;grid-row:6;min-height:64px;border-top:1px solid #fff2;font-size:11px}
+.s-anatomia .an-fine a{color:var(--ink);display:flex;align-items:center;gap:12px;text-decoration:none;min-height:44px}
+.s-anatomia .an-fine a span{color:var(--anima);font-size:21px}
+.s-anatomia .an-fine a:hover{color:var(--anima)}
+.s-anatomia dialog{background:#101113;border:1px solid #fff3;color:var(--ink);padding:0;width:min(840px,94vw);max-height:92svh;overscroll-behavior:contain}
+.s-anatomia dialog::backdrop{background:#000d}
+.s-anatomia .an-contenuto{padding:clamp(15px,3vw,32px)}
+.s-anatomia .an-chiudi{font:300 35px var(--body)}
+.s-anatomia .an-coppia{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,2vw,24px)}
+.s-anatomia h3{color:var(--anima);margin:14px 0 0}
+.s-anatomia .an-prova{border-top:1px solid #fff3;margin-top:22px;gap:24px}
+@media(min-width:1800px){.s-anatomia .an-palco{padding-inline:108px}}
+@media(max-width:1050px){
+  .s-anatomia .an-palco{padding-inline:4vw}
+  .s-anatomia .an-punti span{min-width:9.6em}
+  .s-anatomia .an-scheda{gap:14px;min-height:190px}
+  .s-anatomia .an-invito{max-width:31ch}
+  .s-anatomia .an-asse{right:-2vw}
+}
+@media(max-width:820px){
+  .s-anatomia{background:radial-gradient(ellipse 65% 43% at 37% 48%,#373c42,transparent),#090a0c}
+  .s-anatomia .an-palco{grid-template-columns:100%;grid-template-rows:auto auto auto auto;min-height:0;padding:72px var(--pad) 0;max-width:565px}
+  .s-anatomia .an-intro{grid-row:1}
+  .s-anatomia .eyebrow{font-size:10px}
+  .s-anatomia h1{font-size:min(16.8vw,95px);margin:9px 0 14px}
+  .s-anatomia .an-invito,.s-anatomia .an-asse,.s-anatomia .an-fine>span{display:none}
+  .s-anatomia .an-viste{margin:0;width:100%}
+  .s-anatomia .an-viste button{height:40px;font-size:12px}
+  .s-anatomia .an-tavola{grid-column:1;grid-row:2;height:clamp(412px,54svh,615px);margin:12px 0}
+  .s-anatomia .an-corpo{left:31%;height:100%}
+  .s-anatomia .an-punti button{right:calc(50% - min(69vw - var(--pad)*1.38,350px));height:39px}
+  .s-anatomia .an-punti span{font-size:10px;letter-spacing:.04em;min-width:9.2em}
+  .s-anatomia .an-punti b{margin-right:.65em}
+  .s-anatomia .an-info{grid-row:3;width:100%}
+  .s-anatomia .an-riga{margin:0 0 6px}
+  .s-anatomia .an-scheda{min-height:165px;grid-template-columns:26% 1fr;padding-bottom:15px}
+  .s-anatomia .an-scheda p{margin-top:6px;line-height:1.4}
+  .s-anatomia .an-fine{grid-row:4;justify-content:center}
+  .s-anatomia .an-prova{display:block}
+  .s-anatomia .an-prova .an-frecce{justify-content:space-between;margin:10px 0 0}
+  .s-anatomia dialog p{line-height:1.4}
+}
+@media(prefers-reduced-motion:reduce){.s-anatomia .an-foto{transition:none}}
+.s-anatomia .an-riga .an-apri{font:inherit;text-transform:inherit;letter-spacing:inherit;margin:0 auto 0 20px;height:44px;color:var(--anima)}
+.s-anatomia .an-riga .an-apri:hover{text-decoration:underline;text-underline-offset:5px}
+@media(min-width:821px) and (max-height:820px){
+  .s-anatomia dialog{width:min(840px,114svh)}
+  .s-anatomia .an-contenuto{padding:16px 24px}
+  .s-anatomia .an-coppia .an-ritaglio{aspect-ratio:1.26}
+  .s-anatomia .an-prova{margin-top:15px}
+}
+@media(max-width:820px){
+  .s-anatomia .an-punti button{height:30px}
+  .s-anatomia .an-punti button:nth-child(5){top:54%}
+  .s-anatomia .an-riga .an-apri{margin-left:14px}
+}
+@media(min-width:821px) and (max-width:1120px){
+  .s-anatomia .an-punti button{height:32px}
+}
+@media(max-width:820px){
+  .s-anatomia .an-tavola{height:clamp(412px,min(139vw,54svh),615px)}
+}

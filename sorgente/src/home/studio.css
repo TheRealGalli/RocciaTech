@@ -1,0 +1,75 @@
+.rt-studio-analysis {
+  display: grid;
+  grid-template-columns: 26% 38% 26%;
+  gap: 5%;
+  align-items: center;
+  margin-top: clamp(72px, 6vw, 104px);
+  padding-top: 30px;
+  border-top: 1px solid var(--line);
+}
+
+.rt-studio-analysis .rt-label {
+  color: var(--orange);
+}
+
+.rt-studio-analysis h3 {
+  font-size: clamp(24px, 2.2vw, 36px);
+  letter-spacing: -0.035em;
+}
+
+.rt-studio-analysis p {
+  max-width: 62ch;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+@media (max-width: 900px) {
+  .rt-studio-analysis {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-top: 40px;
+    padding-top: 24px;
+  }
+}
+
+.rt-studio-analysis canvas {
+  width: 100%;
+  height: 100px;
+  display: block;
+}
+
+/* Ogni fase occupa la stessa cella. La più alta riserva lo spazio anche
+   dopo il cambio del font o con lo zoom, senza tagliare il testo. */
+.rt-studio-stack,
+.rt-studio .rt-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rt-studio-stack > span,
+.rt-studio .rt-screen img {
+  grid-area: 1 / 1;
+}
+.rt-studio-stack > [aria-hidden='true'] {
+  visibility: hidden;
+}
+.rt-studio .rt-screen img {
+  transition: opacity 240ms ease-out;
+}
+.rt-studio .rt-screen img[aria-hidden='true'] {
+  opacity: 0;
+  pointer-events: none;
+}
+.rt-studio .rt-step {
+  min-height: 0;
+}
+.rt-studio .rt-prompt > div {
+  gap: 8px;
+}
+@media (max-width: 380px) {
+  .rt-studio .rt-prompt {
+    padding-inline: 14px;
+  }
+  .rt-studio .rt-prompt .rt-label {
+    font-size: 10px;
+  }
+}

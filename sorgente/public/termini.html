@@ -45,7 +45,7 @@ strong{color:#F5F1EC;font-weight:700}
 .ri .ri-legali a{display:inline-block;min-height:0;padding:3px 0;font:500 clamp(8.5px,1.05vw,10.5px)/1 'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.18em;text-transform:uppercase;color:rgba(245,241,236,.7);text-decoration:none;transition:color .2s}
 .ri .ri-legali a:hover,.ri .ri-legali a[aria-current]{color:#F5F1EC}
 .ri .ri-legali a[aria-current]{text-decoration:underline;text-underline-offset:3px}
-.ri .ri-gemme{display:flex;justify-content:center;align-items:center;gap:0 clamp(10px,2.6vw,24px);list-style:none;margin:0;padding:0}
+.ri .ri-gemme{display:flex;justify-content:flex-start;align-items:center;gap:0 clamp(10px,2.6vw,24px);list-style:none;margin:0;padding:0}
 .ri .ri-gemme li{margin:0;padding:0}
 .ri .ri-gemme a,.ri .ri-gemme .ri-vuota{display:inline-flex;align-items:center;gap:8px;min-height:0;padding:6px 0;font:500 clamp(9px,1.4vw,11px)/1 'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:rgba(245,241,236,.66);text-decoration:none;transition:color .2s}
 .ri .ri-gemme li i{display:block;width:9px;height:9px;rotate:45deg;background:var(--g);box-shadow:0 0 0 1px rgba(0,0,0,.5),0 0 12px var(--g)}
@@ -65,7 +65,7 @@ strong{color:#F5F1EC;font-weight:700}
 .foot-bands>i{grid-column:1;height:auto}
 .foot-bands>i:nth-child(1){grid-row:1}.foot-bands>i:nth-child(2){grid-row:2}.foot-bands>i:nth-child(3){grid-row:3}.foot-bands>i:nth-child(4){grid-row:4}
 .foot-bands>.ri,.foot-bands .ri-riga{display:contents}
-.foot-bands .ri p.ri-nome{grid-column:1;grid-row:3;align-self:center;justify-self:center;z-index:3}
+.foot-bands .ri p.ri-nome{grid-column:1;grid-row:3;align-self:center;justify-self:start;margin-left:clamp(16px,3vw,48px);z-index:3}
 .foot-bands .ri .ri-gemme{grid-column:1;grid-row:4;align-self:start;height:var(--fh);padding:0 clamp(16px,3vw,48px);z-index:3}
 .foot-bands .ri .ri-legali{position:static;grid-column:1;grid-row:1/4;justify-self:end;display:grid;grid-template-rows:repeat(3,var(--fh));align-items:stretch;justify-items:stretch;gap:0;margin-right:clamp(16px,3vw,48px);z-index:5}
 .foot-bands .ri .ri-legali a{display:flex;align-items:center;justify-content:flex-end;min-height:44px;padding:0 0 0 18px;font-size:clamp(10px,1.05vw,11px)}
@@ -79,9 +79,9 @@ main{padding:72px 20px 88px}
 }
 
 /* gemme-telefono: sul telefono l'ultima fascia è alta più del doppio e le gemme stanno su due file, grandi da toccare */
-@media(max-width:700px){.foot-bands{grid-template-rows:repeat(3,var(--fh)) calc(var(--fh)*2.5 + env(safe-area-inset-bottom,0px))}.foot-bands .ri .ri-gemme{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:center;justify-items:center;gap:0;height:calc(var(--fh)*2.5)}.foot-bands .ri .ri-gemme a,.foot-bands .ri .ri-gemme .ri-vuota{min-height:48px;padding:0 8px;gap:9px;font-size:13px;letter-spacing:.1em}.foot-bands .ri .ri-gemme li i{width:12px;height:12px}}
-.ri p.ri-nome > a{color:inherit;font:inherit;letter-spacing:inherit;text-decoration:none;text-underline-offset:.28em;pointer-events:auto}
-.ri p.ri-nome > a:hover,.ri p.ri-nome > a:focus-visible{text-decoration:underline}
+@media(max-width:700px){.foot-bands{grid-template-rows:repeat(3,var(--fh)) calc(var(--fh)*2.5 + env(safe-area-inset-bottom,0px))}.foot-bands .ri .ri-gemme{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:center;justify-items:start;gap:0;height:calc(var(--fh)*2.5)}.foot-bands .ri .ri-gemme a,.foot-bands .ri .ri-gemme .ri-vuota{min-height:48px;padding:0;gap:8px;font-size:clamp(11px,3.3vw,13px);letter-spacing:.1em}.foot-bands .ri .ri-gemme li i{width:12px;height:12px}}
+.ri p.ri-nome>a{color:inherit;font:inherit;letter-spacing:inherit;text-decoration:none;pointer-events:auto}
+.ri p.ri-nome>a:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:.28em}
 </style>
 </head>
 <body>
@@ -96,8 +96,8 @@ main{padding:72px 20px 88px}
 <p class="date">Ultimo aggiornamento: 9 dicembre 2026</p>
 
 <h2>1. Che cos'è RocciaTech</h2>
-<p>RocciaTech.com è la casa della tecnologia di <a href="https://rocciaindustries.com/">Roccia Industries</a>. Qui il nuovo King del Rap presenta <strong>Fanteria 01</strong>, la sua armatura.</p>
-<p>Il sito mostra immagini e testo: l'armatura, le sue parti e l'idea che sta dietro ognuna.</p>
+<p>RocciaTech.com è la casa della tecnologia di <a href="https://rocciaindustries.com/">Roccia Industries</a>. Qui presentiamo <strong>Roccia MCP</strong>, i progetti in sviluppo e l’idea dell’armatura <strong>Fanteria 01</strong>.</p>
+<p>Il sito include immagini, testi, demo musicali e collegamenti agli strumenti e al codice di Roccia MCP.</p>
 
 <h2>2. Qui non si compra</h2>
 <p><strong>Dal sito non si conclude alcun contratto.</strong> Non c'è carrello, non c'è tasto di acquisto, non ci si registra e non si fanno ordini né prenotazioni. Sul sito non ci sono prezzi. Se un giorno ne comparissero, non costituirebbero offerta al pubblico ai sensi dell'art. 1336 del Codice civile.</p>
@@ -105,7 +105,7 @@ main{padding:72px 20px 88px}
 <h2>3. Che cosa stai guardando</h2>
 <ul>
 <li><strong>Una visione.</strong> Fanteria 01 è la visione del King: un'armatura pensata con la tecnologia di oggi e con quella che ancora deve arrivare. Non è la scheda di un oggetto in commercio.</li>
-<li><strong>Numeri e prestazioni.</strong> Energia, durate e prestazioni indicate sul sito sono stime ragionate, non misure su un oggetto esistente, e non sono una garanzia.</li>
+<li><strong>Numeri e prestazioni.</strong> Energia, durate e prestazioni indicate per l’armatura sono stime ragionate, non misure su un oggetto esistente, e non sono una garanzia.</li>
 <li><strong>Immagini.</strong> Le immagini sono illustrative.</li>
 <li><strong>Non è un manuale.</strong> Il sito non dà istruzioni per costruire o usare armi o dispositivi. Niente di ciò che mostra va imitato.</li>
 <li><strong>Nessuna promessa sui tempi.</strong> Il King non garantisce che l'armatura venga prodotta o messa in commercio, né quando.</li>

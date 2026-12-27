@@ -1,0 +1,70 @@
+.rv-finale {
+  position: relative;
+  z-index: 2;
+  height: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.rv-finale > div,
+.rv-finale canvas {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100svh;
+}
+.tech-foot-gems i {
+  position: relative;
+  transition:
+    box-shadow 0.22s ease-out,
+    scale 0.25s ease-out;
+}
+.tech-foot-gems [data-lit] i {
+  scale: 1.18;
+  box-shadow:
+    inset 1px 1px 1px #fffa,
+    inset -1px -1px 1px #0005,
+    0 0 5px var(--gem),
+    0 0 13px var(--gem),
+    0 0 25px var(--gem);
+  animation: gem-strike 0.62s ease-out;
+}
+.tech-foot-gems [data-lit] i::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 1px solid var(--gem);
+  opacity: 0;
+  animation: gem-echo 0.75s ease-out;
+}
+@keyframes gem-strike {
+  0% {
+    filter: brightness(2.6);
+    scale: 1.56;
+  }
+  100% {
+    filter: brightness(1);
+    scale: 1.18;
+  }
+}
+@keyframes gem-echo {
+  0% {
+    opacity: 1;
+    scale: 0.8;
+  }
+  100% {
+    opacity: 0;
+    scale: 2.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv-finale {
+    display: none;
+  }
+  .tech-foot-gems i,
+  .tech-foot-gems [data-lit] i,
+  .tech-foot-gems [data-lit] i::after {
+    animation: none;
+    transition: none;
+  }
+}

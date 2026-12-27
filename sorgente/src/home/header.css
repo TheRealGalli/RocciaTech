@@ -1,0 +1,133 @@
+.tech-nav {
+  --nav-pad: 48px;
+  --nav-accent: #f28c28;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  color: #f5f1ec;
+  border-bottom: 1px solid transparent;
+  transition:
+    background-color 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tech-nav[data-scrolled='true'] {
+  background-color: rgb(6 5 5 / 94%);
+  border-color: rgb(242 140 40 / 22%);
+}
+.tech-nav-bar {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  height: 51px;
+  padding: 0 var(--nav-pad);
+}
+.tech-nav-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  height: 32px;
+  text-decoration: none;
+}
+.tech-nav .tech-nav-logo img {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+.tech-nav-logo span {
+  font:
+    900 18px/1 ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  letter-spacing: -0.01em;
+  color: #f5f1ec;
+}
+.tech-nav-links {
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 3vw, 54px);
+  margin-left: auto;
+}
+.tech-nav .tech-nav-links a {
+  color: #cfc6bc;
+  font:
+    500 12px/44px 'JetBrains Mono',
+    ui-monospace,
+    monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tech-nav-menu,
+.tech-nav-ig {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  transition: color 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tech-nav-ig {
+  margin-right: -12px;
+}
+.tech-nav-menu {
+  display: none;
+}
+.tech-nav-links a[aria-current],
+.tech-nav-bar :is(a, button):is(:hover, :focus-visible) {
+  color: var(--nav-accent);
+}
+.tech-nav .tech-nav-bar :focus-visible {
+  outline: 2px solid var(--nav-accent);
+  outline-offset: 1px;
+  border-radius: 6px;
+}
+@media (max-width: 900px) {
+  .tech-nav {
+    --nav-pad: clamp(20px, 5vw, 72px);
+  }
+}
+@media (min-width: 721px) and (max-width: 860px) {
+  .tech-nav-links a[href='#hardware'] {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .tech-nav-bar {
+    gap: 4px;
+  }
+  .tech-nav-menu {
+    display: inline-flex;
+    margin-left: auto;
+  }
+  .tech-nav-links {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    background: #060505;
+    border-bottom: 1px solid rgb(242 140 40 / 22%);
+    max-height: calc(100dvh - 52px);
+    overflow-y: auto;
+    padding: 8px var(--nav-pad) 16px;
+  }
+  .tech-nav-links[data-open='true'] {
+    display: block;
+  }
+  .tech-nav-links a {
+    display: block;
+    line-height: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tech-nav,
+  .tech-nav-ig,
+  .tech-nav-menu {
+    transition: none;
+  }
+}

@@ -15,7 +15,9 @@
 Roccia Industries has six gems. **Roccia Tech holds the Soul Gem**: the vision that gives every piece a soul.
 
 Music makes it eternal, Games makes it playable, Tech makes you *see* what comes next and then builds it.
-**[rocciatech.com](https://rocciatech.com)** is where that vision goes on display: the King's first armor, piece by piece.
+The new **[Roccia Tech](https://rocciatech.com)** homepage opens with [Roccia MCP](https://rocciamcp.com/), an open source music studio. Switch between four arrangements of *Supercastle* at the same playback position, see how the AI writes editable notes, and explore our plans for Roccia Vision.
+
+The **Il nostro sogno** section leads to the original Fanteria 01 concept.
 
 > *Il nuovo King non aspetta il futuro. Lo indossa.*
 
@@ -57,7 +59,7 @@ Roccia means *rock*: the sword in the stone, built to last. Six gems, one crown.
 💎 [RocciaKarats](https://github.com/TheRealGalli/RocciaKarats) ·
 🧪 [RocciaElixir](https://github.com/TheRealGalli/RocciaElixir) ·
 🔶 **RocciaTech** ·
-🎛️ [Roccia Music MCP](https://github.com/TheRealGalli/rocciamusic-mcp)
+🎛️ [Roccia MCP](https://github.com/TheRealGalli/roccia-mcp)
 
 <details>
 <summary>For developers</summary>
@@ -66,11 +68,12 @@ Roccia means *rock*: the sword in the stone, built to last. Six gems, one crown.
 
 - **Live site:** [rocciatech.com](https://rocciatech.com), served by GitHub Pages from the root of the default branch
   (`CNAME` sets the domain; don't touch it).
+- `src/main.tsx` loads `src/Home.tsx` by default. The separate `?armatura` entry loads `src/App.tsx` and returns to `#sogno`. The headphone, crown, record, city, network and eyewear models in `public/vision/` are sampled from Roccia Vision, with eight bytes per point. `src/home/material.ts` renders the headphones and glasses in WebGL2, with a CPU fallback. The other four clouds are drawn with ASCII and particles in Letters.tsx. Journey.tsx reuses the scroll controller of the armor experience. Audio starts on request, cycles through four mixes and follows the reader as a mini player. Manual switches preserve the current position. Its waveform comes from `src/onde.json`, with 30 Hz bass, mid, treble and attack data from `src/home/bands.json`. To regenerate the latter, run `node scripts/bands.mjs` inside `sorgente/`.
 - **Source:** `sorgente/`, a Vite + React + TypeScript app (three.js via `@react-three/fiber` and `drei`, GSAP for
   animation). Scroll-driven sections live in `sorgente/src/sezioni/`; `sorgente/src/roccia.ts` is the shared base
   (one scroll listener and one `requestAnimationFrame` for the whole site, progress exposed as the CSS variable `--t`).
 - **What GitHub Pages publishes:** the built files copied to the repo root: `index.html`, `privacy.html`,
-  `termini.html`, `assets/`, `img/`, `fonts/`.
+  `termini.html`, `assets/`, `img/`, `fonts/`, `audio/`, `vision/`.
 - **Build and publish:**
 
   ```sh
@@ -79,7 +82,7 @@ Roccia means *rock*: the sword in the stone, built to last. Six gems, one crown.
   ```
 
 - **Local dev:** `cd sorgente && npm ci && npm run dev`.
-- **Phones:** narrow screens (≤ 820px) get a shorter story (no Energy section and no in-helmet view);
+- **Phones:** in the armor experience, narrow screens (≤ 820px) get a shorter story (no Energy section and no in-helmet view);
   `prefers-reduced-motion` shows the final state of each animation.
 - The header image of this page lives in `.github/` so it never ships with the site.
 
