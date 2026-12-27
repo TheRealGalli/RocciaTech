@@ -7,19 +7,37 @@ import './finale.css'
 const { min, max, sin, PI } = Math
 const packetRates = [0.68, 1.12, 0.87, 0.42]
 type Strand = {
-  color: string
-  path: Path2D
+  sprite: HTMLCanvasElement
+  head: number
+  moved: number
+  direction: number
+  speed: number
   points: Float32Array
   length: number
   link: HTMLElement
   lane: number
 }
 
-// Store positions by distance along the curve. The moving tip and its
-// dashed trace use the same distance, including the last pixel of the gem.
+const lifetime = 155
+
+// Rasterise one small soft point per colour. The curve is only a lookup
+// table for motion and never gets painted onto the page.
+function spark(color: string) {
+  const sprite = document.createElement('canvas')
+  sprite.width = sprite.height = 40
+  const ctx = sprite.getContext('2d')!
+  const halo = ctx.createRadialGradient(20, 20, 0, 20, 20, 20)
+  halo.addColorStop(0, '#fff')
+  halo.addColorStop(0.14, '#fff')
+  halo.addColorStop(0.24, color)
+  halo.addColorStop(0.45, color + '75')
+  halo.addColorStop(1, color + '00')
+  ctx.fillStyle = halo
+  ctx.fillRect(0, 0, 40, 40)
+  return sprite
+}
+
 function trace(link: HTMLElement, lane: number, x: number, y: number, tx: number, ty: number): Strand {
-  const path = new Path2D()
-  path.moveTo(x, y)
   const n = 96,
     points = new Float32Array((n + 1) * 3)
   points[0] = x
@@ -37,9 +55,45 @@ function trace(link: HTMLElement, lane: number, x: number, y: number, tx: number
     points[k] = px
     points[k + 1] = py
     points[k + 2] = length
-    path.lineTo(px, py)
   }
-  return { color: link.style.getPropertyValue('--gem'), path, points, length, link, lane }
+  return {
+    sprite: spark(link.style.getPropertyValue('--gem')),
+    head: 0,
+    moved: -Infinity,
+    direction: 1,
+    speed: 0,
+    points,
+    length,
+    link,
+    lane,
+  }
+}
+
+// A short train of individual grains follows the head. Distance is
+// bounded in CSS pixels and the tail expires even on a partial scroll.
+function packet(g: CanvasRenderingContext2D, strand: Strand, now: number, power: number) {
+  const { head, speed, direction, length, points, sprite, moved } = strand
+  const age = (now - moved) / lifetime
+  if (age >= 1) return false
+  const tail = min(76, length * 0.17, speed * lifetime)
+  const count = min(18, Math.ceil(tail / 3))
+  let k = direction > 0 ? points.length - 3 : 3
+  for (let i = 0; i <= count; i++) {
+    const f = i / max(1, count)
+    const dist = head - direction * tail * f
+    if (dist < 0 || dist > length) break
+    const light = 1 - age - f
+    if (light <= 0) break
+    while (k > 3 && points[k - 1] > dist) k -= 3
+    while (k < points.length - 3 && points[k + 2] < dist) k += 3
+    const v = tratto(dist, points[k - 1], points[k + 2])
+    const x = points[k - 3] + v * (points[k] - points[k - 3])
+    const y = points[k - 2] + v * (points[k + 1] - points[k - 2])
+    const r = (i === 0 ? 10 : 2.4 + 3.6 * light) * power
+    g.globalAlpha = light * light
+    g.drawImage(sprite, x - r, y - r, 2 * r, 2 * r)
+  }
+  return true
 }
 
 export default function Finale({ energy, mode }: Score) {
@@ -64,11 +118,13 @@ export default function Finale({ energy, mode }: Score) {
     let progress = 0,
       target = 0,
       last = 0,
-      previous = -1,
+      fading = false,
       layout = true,
       dirty = true
     const reset = () => {
       progress = target = last = 0
+      fading = false
+      layout = true
       canvas.hidden = true
       for (const gem of gems) gem.removeAttribute('data-lit')
     }
@@ -97,7 +153,6 @@ export default function Finale({ energy, mode }: Score) {
       canvas.height = Math.round(height * ratio)
       canvas.hidden = false
       g.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0)
-      g.lineCap = 'round'
       // On phones, split neighbouring fibres into two rows per column.
       // Keep the arrival order independent of the order at the visor.
       const dots = gems.map((link) => link.querySelector('i')!.getBoundingClientRect())
@@ -118,68 +173,44 @@ export default function Finale({ energy, mode }: Score) {
     }
     const surface = observeSurface(
       (now) => {
-        const refresh = dirty
         if (dirty) {
           dirty = false
           measure()
         }
         if (!target) return
         const dt = last ? min(0.042, (now - last) / 1000) : 1 / 60
-        const moving = progress !== target
-        if (moving) {
-          const delta = target - progress
-          progress += Math.sign(delta) * min(Math.abs(delta), dt * (delta > 0 ? 1.12 : 2.5))
-        }
+        const delta = target - progress
+        progress += Math.sign(delta) * min(Math.abs(delta), dt * (delta > 0 ? 1.12 : 2.5))
         last = progress === target ? 0 : now
-        if (last) surface.schedule()
         const { attack, high, bass, clock } = energy.current
-        const pulse = Math.round((attack * 0.26 + high * 0.08 + bass * 0.14) * 40) / 40
-        if (!refresh && !moving && pulse === previous && clock === 0) return
-        previous = pulse
-        g.clearRect(0, 0, canvas.width, canvas.height)
-        for (const { color, path, points, length, link, lane } of strands) {
+        const power = 1 + 0.26 * attack + 0.08 * high + 0.14 * bass
+        if (fading) g.clearRect(0, 0, canvas.width, canvas.height)
+        fading = false
+        for (const strand of strands) {
+          const { link, lane, length } = strand
           const t = tratto(progress, 0.06 * lane, 0.74 + 0.26 * lane)
-          const arrived = t >= 1
-          link.toggleAttribute('data-lit', arrived)
-          if (t === 0) continue
-          const reach = length * t
-          const shine = tratto(t, 0, 0.18) * (1 - 0.59 * tratto(t, 0.86, 1))
-          g.setLineDash([reach, length + 2])
-          g.strokeStyle = color
-          g.lineWidth = 7
-          g.globalAlpha = 0.075 * shine
-          g.stroke(path)
-          g.lineWidth = 2.6
-          g.globalAlpha = 0.22 * shine
-          g.stroke(path)
-          g.lineWidth = 1
-          g.globalAlpha = min(1, shine * (0.84 + pulse))
-          g.stroke(path)
-          // Each strand carries an impulse into its own coloured facet.
-          const head =
-            arrived && clock ? ((clock * packetRates[mix.current] + lane * 0.22) % 1) * length : reach
-          g.fillStyle = color
-          let k = points.length - 3
-          for (let j = 0; j < 13; j++) {
-            const dist = head - j * (2.2 + j * 0.25)
-            if (dist <= 0) break
-            while (k > 3 && points[k - 1] > dist) k -= 3
-            const v = tratto(dist, points[k - 1], points[k + 2])
-            const x = points[k - 3] + v * (points[k] - points[k - 3])
-            const y = points[k - 2] + v * (points[k + 1] - points[k - 2])
-            g.globalAlpha = (1 - j / 13) * (arrived ? 0.48 + pulse : 1)
-            if (!j) {
-              g.beginPath()
-              g.arc(x, y, arrived ? 1.35 : 2.3, 0, 2 * PI)
-              g.fill()
-              g.fillStyle = '#fffa'
-              g.fillRect(x - 0.8, y - 0.8, 1.6, 1.6)
-              g.fillStyle = color
-            } else g.fillRect(x - 0.7, y - 0.7, 1.4, 1.4)
+          const arrived = t === 1
+          const lit = link.hasAttribute('data-lit')
+          if (arrived !== lit) link.toggleAttribute('data-lit', arrived)
+          // Once seated, leave the gem lit. Music sends occasional new
+          // packets with a silent gap between trips. Never join two laps.
+          let position = t
+          const replay = arrived && lit && clock > 0
+          if (replay) position = ((clock * packetRates[mix.current] + 0.22 * lane) % 1) * 1.65
+          const head = length * min(1, position)
+          if (head !== strand.head) {
+            const step = head - strand.head
+            const wrap = replay && step < 0
+            strand.direction = wrap ? 1 : Math.sign(step)
+            strand.speed = wrap ? 0 : Math.abs(step) / max(1, now - strand.moved)
+            strand.head = head
+            if (!(arrived && lit && !clock)) strand.moved = now
           }
+          if (packet(g, strand, now, power)) fading = true
         }
+        if (last || fading) surface.schedule()
       },
-      () => (dirty || last ? 15 : 40),
+      () => (dirty || last || fading ? 15 : 40),
     )
     update.current = () => {
       dirty = true
