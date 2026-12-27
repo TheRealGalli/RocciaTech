@@ -5,12 +5,10 @@ import { observeSurface } from './resonance'
 import './finale.css'
 
 const { min, max, sin, PI } = Math
-const packetRates = [0.68, 1.12, 0.87, 0.42]
 type Strand = {
   sprite: HTMLCanvasElement
   head: number
   moved: number
-  direction: number
   speed: number
   points: Float32Array
   length: number
@@ -60,7 +58,6 @@ function trace(link: HTMLElement, lane: number, x: number, y: number, tx: number
     sprite: spark(link.style.getPropertyValue('--gem')),
     head: 0,
     moved: -Infinity,
-    direction: 1,
     speed: 0,
     points,
     length,
@@ -72,20 +69,19 @@ function trace(link: HTMLElement, lane: number, x: number, y: number, tx: number
 // A short train of individual grains follows the head. Distance is
 // bounded in CSS pixels and the tail expires even on a partial scroll.
 function packet(g: CanvasRenderingContext2D, strand: Strand, now: number, power: number) {
-  const { head, speed, direction, length, points, sprite, moved } = strand
+  const { head, speed, length, points, sprite, moved } = strand
   const age = (now - moved) / lifetime
   if (age >= 1) return false
   const tail = min(76, length * 0.17, speed * lifetime)
   const count = min(18, Math.ceil(tail / 3))
-  let k = direction > 0 ? points.length - 3 : 3
+  let k = points.length - 3
   for (let i = 0; i <= count; i++) {
     const f = i / max(1, count)
-    const dist = head - direction * tail * f
+    const dist = head - tail * f
     if (dist < 0 || dist > length) break
     const light = 1 - age - f
     if (light <= 0) break
     while (k > 3 && points[k - 1] > dist) k -= 3
-    while (k < points.length - 3 && points[k + 2] < dist) k += 3
     const v = tratto(dist, points[k - 1], points[k + 2])
     const x = points[k - 3] + v * (points[k] - points[k - 3])
     const y = points[k - 2] + v * (points[k + 1] - points[k - 2])
@@ -96,12 +92,8 @@ function packet(g: CanvasRenderingContext2D, strand: Strand, now: number, power:
   return true
 }
 
-export default function Finale({ energy, mode }: Score) {
+export default function Finale({ energy }: Score) {
   const stage = useRef<HTMLDivElement>(null)
-  const mix = useRef(mode)
-  useEffect(() => {
-    mix.current = mode
-  }, [mode])
   const update = useRef(() => {})
   useAvanza(stage, 'passa', () => update.current())
   useEffect(() => {
@@ -121,19 +113,21 @@ export default function Finale({ energy, mode }: Score) {
       fading = false,
       layout = true,
       dirty = true
-    const reset = () => {
-      progress = target = last = 0
+    const hide = () => {
+      target = last = 0
       fading = false
       layout = true
       canvas.hidden = true
-      for (const gem of gems) gem.removeAttribute('data-lit')
     }
     const measure = () => {
       const foot = footer.getBoundingClientRect()
       const seen = max(0, innerHeight - foot.top)
       home.style.setProperty('--dock', (innerHeight >= 520 ? seen : 0) + 'px')
-      if (reduced.matches || !seen || glasses.getAttribute('aria-hidden') === 'true') return reset()
-      target = tratto(seen, 0, foot.height - 2)
+      if (reduced.matches || !seen || glasses.getAttribute('aria-hidden') === 'true') return hide()
+      // Each route is consumed once per page visit. Scrolling back,
+      // changing mix or rotating the phone cannot launch it again.
+      if (progress === 1 && !fading) return hide()
+      target = max(progress, tratto(seen, 0, foot.height - 2))
       if (!layout && strands.length) {
         canvas.hidden = false
         return
@@ -145,7 +139,7 @@ export default function Finale({ energy, mode }: Score) {
       const top = Math.floor(lens.top + lens.height * 0.5)
       const width = bounds.width,
         height = Math.ceil(bounds.bottom - top)
-      if (height < 16 || !width || !lens.width) return reset()
+      if (height < 16 || !width || !lens.width) return hide()
       layout = false
       const ratio = min(1.65, devicePixelRatio, 2200 / width)
       canvas.style.height = height + 'px'
@@ -161,7 +155,7 @@ export default function Finale({ energy, mode }: Score) {
         const lane = i / (gems.length - 1)
         const dot = dots[i]
         const origin = stacked ? (2 * (i % 3) + Math.floor(i / 3)) / (gems.length - 1) : lane
-        return trace(
+        const strand = trace(
           link,
           lane,
           lens.left - bounds.left + lens.width * (0.32 + 0.36 * origin),
@@ -169,6 +163,8 @@ export default function Finale({ energy, mode }: Score) {
           dot.left + dot.width / 2 - bounds.left,
           dot.top + dot.height / 2 - top,
         )
+        strand.head = strand.length * tratto(progress, 0.06 * lane, 0.74 + 0.26 * lane)
+        return strand
       })
     }
     const surface = observeSurface(
@@ -177,12 +173,11 @@ export default function Finale({ energy, mode }: Score) {
           dirty = false
           measure()
         }
-        if (!target) return
+        if (!target || (!fading && progress === target)) return
         const dt = last ? min(0.042, (now - last) / 1000) : 1 / 60
-        const delta = target - progress
-        progress += Math.sign(delta) * min(Math.abs(delta), dt * (delta > 0 ? 1.12 : 2.5))
+        progress = min(target, progress + dt * 1.12)
         last = progress === target ? 0 : now
-        const { attack, high, bass, clock } = energy.current
+        const { attack, high, bass } = energy.current
         const power = 1 + 0.26 * attack + 0.08 * high + 0.14 * bass
         if (fading) g.clearRect(0, 0, canvas.width, canvas.height)
         fading = false
@@ -192,23 +187,19 @@ export default function Finale({ energy, mode }: Score) {
           const arrived = t === 1
           const lit = link.hasAttribute('data-lit')
           if (arrived !== lit) link.toggleAttribute('data-lit', arrived)
-          // Once seated, leave the gem lit. Music sends occasional new
-          // packets with a silent gap between trips. Never join two laps.
-          let position = t
-          const replay = arrived && lit && clock > 0
-          if (replay) position = ((clock * packetRates[mix.current] + 0.22 * lane) % 1) * 1.65
-          const head = length * min(1, position)
+          // One pass per arrival. Music changes the brightness in flight
+          // without restarting the comet after the gem has lit up.
+          const head = length * t
           if (head !== strand.head) {
             const step = head - strand.head
-            const wrap = replay && step < 0
-            strand.direction = wrap ? 1 : Math.sign(step)
-            strand.speed = wrap ? 0 : Math.abs(step) / max(1, now - strand.moved)
+            strand.speed = Math.abs(step) / max(1, now - strand.moved)
             strand.head = head
-            if (!(arrived && lit && !clock)) strand.moved = now
+            strand.moved = now
           }
           if (packet(g, strand, now, power)) fading = true
         }
         if (last || fading) surface.schedule()
+        else if (progress === 1) hide()
       },
       () => (dirty || last || fading ? 15 : 40),
     )
@@ -236,7 +227,8 @@ export default function Finale({ energy, mode }: Score) {
       reduced.removeEventListener('change', reflow)
       update.current = () => {}
       home.style.removeProperty('--dock')
-      reset()
+      hide()
+      for (const gem of gems) gem.removeAttribute('data-lit')
     }
   }, [energy])
   return (

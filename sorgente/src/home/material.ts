@@ -34,6 +34,20 @@ vec3 deformLens(inout vec3 p,float part,float luminance,vec2 orbit,float scatter
   float bend=.077*drive+.073*e.y*sin(wave);
   float swell=.081*drive+.032*e.w*cos(wave);
   float energy=.18*e.y+.085*e.w;
+  // Shape the lens in its own coordinates before projection. The same
+  // moving crest drives displacement and colour, including during turns.
+  float crest=0., phaseMix=weave.y*music;
+  if(music>0. && lens>0.){
+    float field;
+    if(mode==0.)field=cos(17.*length(vec2(p.x,1.35*p.y))-phaseMix);
+    else if(mode==1.)field=cos(21.*(abs(p.x)+.62*p.y)-1.42*phaseMix);
+    else if(mode==2.)field=cos(30.*p.y+2.35*sin(12.*p.x-phaseMix)+.6*sin(27.*p.x+phaseMix));
+    else field=cos(16.*p.y+2.65*sin(4.5*p.x-.68*phaseMix)+1.2*cos(3.*p.x+.41*phaseMix));
+    float edge=(1.-smoothstep(.19,.32,abs(p.y)))*(1.-smoothstep(.8,.96,abs(p.x)));
+    crest=edge*smoothstep(.42,1.,field)*(.18+.34*e.y+.19*e.w);
+    swell+=edge*field*(.022+.05*e.y);
+    bend+=.065*crest*field;
+  }
   float thread=0., warm=0.;
   // A rest-position seed survives point sorting and changes in sampling density.
   // Leave the entire rim, bridge and hinge in place. Individual points lifted
@@ -55,7 +69,7 @@ vec3 deformLens(inout vec3 p,float part,float luminance,vec2 orbit,float scatter
       float flow=root*smoothstep(delay,.9+.1*phase,scatter);
       float swirl=6.283185*phase+4.8*scatter+5.*u;
       float size=(.006+.021*seed*seed)*span;
-      float rotor=5.8*u+1.4*lane-2.6*scatter+.3*sin(6.*music)*e.y;
+      float rotor=5.8*u+1.4*lane-2.6*scatter+(.3+.23*weave.z)*sin(phaseMix+lane)*e.y;
       float height=span*(.073+.065*warm+.047*e.y+.058*sin(rotor));
       float radial=span*(.096+.064*cos(rotor)+.032*e.x)+size*cos(swirl);
       float tip=max(0.,(u-.605)/.395);
@@ -84,7 +98,8 @@ vec3 deformLens(inout vec3 p,float part,float luminance,vec2 orbit,float scatter
   float power=part==0.?.56:1.;
   light=(part==2.?vec3(1.,.32,.052):mix(vec3(.4,.55,.72),vec3(.96,.97,1.),luminance))*pow(luminance,1.3)*power;
   vec3 ice=vec3(.045,.65,1.), gold=vec3(1.,.29,.033);
-  light+=ice*(energy*(.47+.53*lens)+.035*scatter)+gold*(.052*e.y)+mix(ice,gold,warm)*thread;
+  vec3 flare=music>0.?pigment:gold;
+  light+=ice*(energy*(.47+.53*lens)+.035*scatter)+flare*(.052*e.y+crest)+mix(ice,flare,warm)*thread;
   return light;
 }`
 const vertex = `#version 300 es

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
 import waves from '../onde.json'
 import { tones, rest, type Pulse } from './material'
+import PlayerShell from './PlayerShell'
 import './player.css'
 
 const tracks = [
@@ -263,6 +264,7 @@ export default function RocciaPlayer({
       role="region"
       aria-label="Ascolta quattro arrangiamenti di Supercastle"
     >
+      <PlayerShell energy={energy} mode={index} />
       <audio
         ref={audio}
         preload="none"

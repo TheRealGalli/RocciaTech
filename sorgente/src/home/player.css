@@ -211,3 +211,18 @@
     width: 18px;
   }
 }
+
+.rt .rt-console.rv-player[data-shell='ready'] {
+  isolation: isolate;
+  border-color: transparent;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.rv-player-shell {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  z-index: -1;
+  pointer-events: none;
+}

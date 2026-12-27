@@ -151,6 +151,7 @@ export function createSoftware(
       sb = sin(b),
       cc = cos(c),
       sc = sin(c)
+    const flare = signal.clock > 0 ? tones[mode].core : [1, 0.29, 0.033]
     const active = signal.clock > 0,
       [frequency, speed, slope, bend] = weaves[mode],
       phase = signal.clock * speed
@@ -215,11 +216,26 @@ export function createSoftware(
           ew = 0.5 * field[index + 3] + 0.25 * (field[left + 3] + field[right + 3]),
           across = points[j + 11],
           wave = (7 + 1.8 * frequency) * arc - 1.3 * phase,
-          drive = 0.68 * ex + 0.21 * ey,
-          bend = 0.077 * drive + 0.073 * ey * sin(wave),
+          drive = 0.68 * ex + 0.21 * ey
+        let bend = 0.077 * drive + 0.073 * ey * sin(wave),
           swell = 0.081 * drive + 0.032 * ew * cos(wave)
         bright = (0.18 * ey + 0.085 * ew) * (sub === 0 ? 1 : 0.47) + 0.035 * scatter
         gold[i] = 0.052 * ey
+        if (active && sub === 0) {
+          const field =
+            mode === 0
+              ? cos(17 * Math.sqrt(x * x + 1.35 ** 2 * y * y) - phase)
+              : mode === 1
+                ? cos(21 * (abs(x) + 0.62 * y) - 1.42 * phase)
+                : mode === 2
+                  ? cos(30 * y + 2.35 * sin(12 * x - phase) + 0.6 * sin(27 * x + phase))
+                  : cos(16 * y + 2.65 * sin(4.5 * x - 0.68 * phase) + 1.2 * cos(3 * x + 0.41 * phase))
+          const edge = (1 - smooth((abs(y) - 0.19) / 0.13)) * (1 - smooth((abs(x) - 0.8) / 0.16))
+          const crest = edge * smooth((field - 0.42) / 0.58) * (0.18 + 0.34 * ey + 0.19 * ew)
+          swell += edge * field * (0.022 + 0.05 * ey)
+          bend += 0.065 * crest * field
+          gold[i] += crest
+        }
         if (scatter > 0 && points[j + 8] > 0) {
           const lens = sub === 0,
             lane = points[j + 9],
@@ -232,7 +248,11 @@ export function createSoftware(
             flow = root * smooth((scatter - delay) / (0.9 + 0.1 * phase - delay)),
             swirl = 2 * Math.PI * phase + 4.8 * scatter + 5 * u,
             radius = (0.006 + 0.021 * seed * seed) * span,
-            rotor = 5.8 * u + 1.4 * lane - 2.6 * scatter + 0.3 * sin(6 * signal.clock) * ey,
+            rotor =
+              5.8 * u +
+              1.4 * lane -
+              2.6 * scatter +
+              (0.3 + 0.23 * slope) * sin(signal.clock * speed + lane) * ey,
             height = span * (0.073 + 0.065 * (lane % 2) + 0.047 * ey + 0.058 * sin(rotor)),
             radial = span * (0.096 + 0.064 * cos(rotor) + 0.032 * ex) + radius * cos(swirl),
             tip = max(0, (u - 0.605) / 0.395),
@@ -268,9 +288,9 @@ export function createSoftware(
         projected[q] = u / w - 0.5
         projected[q + 1] = (v / h - 0.5) / 1.52
         projected[q + 2] = d
-        projected[q + 3] = rgb[i * 3] + 0.045 * bright + amber
-        projected[q + 4] = rgb[i * 3 + 1] + 0.65 * bright + 0.29 * amber
-        projected[q + 5] = rgb[i * 3 + 2] + bright + 0.033 * amber
+        projected[q + 3] = rgb[i * 3] + 0.045 * bright + flare[0] * amber
+        projected[q + 4] = rgb[i * 3 + 1] + 0.65 * bright + flare[1] * amber
+        projected[q + 5] = rgb[i * 3 + 2] + bright + flare[2] * amber
         projected[q + 6] = 1
         continue
       }
@@ -302,9 +322,9 @@ export function createSoftware(
       const glow = phones ? 0 : coords[o + 3],
         amber = !phones && (active || scatter > 0) ? gold[i] : 0,
         power = phones ? coords[o + 3] : 1
-      const r = rgb[i * 3] * power + 0.045 * glow + amber,
-        g = rgb[i * 3 + 1] * power + 0.65 * glow + 0.29 * amber,
-        b = rgb[i * 3 + 2] * power + glow + 0.033 * amber
+      const r = rgb[i * 3] * power + 0.045 * glow + flare[0] * amber,
+        g = rgb[i * 3 + 1] * power + 0.65 * glow + flare[1] * amber,
+        b = rgb[i * 3 + 2] * power + glow + flare[2] * amber
       const rnd = points[i * 13 + 5],
         strength = 1.45 + 1.25 * rnd * rnd
       stamp(4 * idx, r, g, b, min(1, strength * (1 - fx) * (1 - fy)))

@@ -730,3 +730,20 @@ body {
     transition: none !important;
   }
 }
+
+/* Keep the player in the first screen on short phones without shrinking
+   the tap targets. Let the headphones use the remaining vertical space. */
+@media (max-width: 760px) and (max-height: 810px) and (orientation: portrait) {
+  .rt-hero { --headset-size: min(94vw, 39svh, max(160px, calc(100svh - 475px))); }
+  .rt-figure { width: var(--headset-size); }
+  .rt-signal { height: var(--headset-size); }
+  .rt-scene { padding-bottom: 18px; }
+  .rt h1 { margin: 10px 0 12px; font-size: min(18.5vw, 10.1svh); }
+  .rt-actions { margin-top: 16px; }
+}
+@media (max-width: 760px) and (max-height: 680px) and (orientation: portrait) {
+  .rt-hero { --headset-size: min(92vw, max(136px, calc(100svh - 456px))); }
+  .rt-hero .rt-copy { margin-top: 6px; font-size: 13px; }
+  .rt-hero .rt-lead { font-size: 14px; }
+  .rt h1 { margin: 8px 0 10px; }
+}

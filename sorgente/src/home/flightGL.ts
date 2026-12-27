@@ -14,7 +14,7 @@ uniform vec3 pigment;
 uniform vec4 weave;
 uniform vec2 counts;
 uniform int stage;
-uniform float time, music, shift, dotScale, arrival;
+uniform float time, music, shift, dotScale, arrival, mode;
 uniform vec2 beat;
 uniform vec3 glasses;
 mat2 spin(float a){float c=cos(a), s=sin(a);return mat2(c,s,-s,c);}
@@ -238,6 +238,7 @@ export function createFlightGL(gl: WebGL2RenderingContext) {
       'layers',
       'counts',
       'stage',
+      'mode',
       'music',
       'time',
       'shift',
@@ -344,6 +345,7 @@ export function createFlightGL(gl: WebGL2RenderingContext) {
     gl.uniform2f(u.beat, s.bass, s.high)
     gl.uniform1f(u.shift, t)
     gl.uniform1f(u.time, p)
+    gl.uniform1f(u.mode, mode)
     gl.uniform1f(u.music, s.clock)
     gl.uniform1f(u.dotScale, mobile ? 0.85 : 1.03)
     const n = Math.max(pair[0].n, pair[1].n)
