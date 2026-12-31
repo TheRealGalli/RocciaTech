@@ -31,7 +31,7 @@ That is the vision, turned into gear. The soul is what wears it.
 
 ### 🛡️ Fanteria 01
 
-The anti-drone armor of the new King of Rap, shown whole and then opened up on the site:
+The anti-drone armor of the new King, shown whole and then opened up on the site:
 
 - **Graphene, two layers.** A graphene suit with sensors woven into the weave, and plates that look like iron but are
   lighter and harder than steel. Every plate comes off without touching the others: you fix a piece, not the armor.
