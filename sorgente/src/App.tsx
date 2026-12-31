@@ -26,8 +26,9 @@ const Dentro = lazy(prove[scelta] ?? prove[HUD])
 /* Telefono (schermo stretto, deciso al caricamento): il racconto si accorcia a sei sezioni. */
 const TELEFONO = matchMedia('(max-width: 820px)').matches
 
-// L'introduzione originale rimane disponibile per il confronto.
-const Copertina = new URLSearchParams(location.search).get('intro') === 'originale' ? Apertura : Anatomia
+// Fanteria apre con la sequenza originale. Anatomia resta una vista a richiesta.
+const anatomia = new URLSearchParams(location.search).get('intro') === 'anatomia'
+const Copertina = anatomia ? Anatomia : Apertura
 // Le foto si preparano prima che servano: una alla volta, a pagina ferma, così non si decodificano mentre si scorre.
 function scaldaFoto() {
   const foto = [...document.querySelectorAll<HTMLImageElement>('main img')]
@@ -78,7 +79,7 @@ export default function App() {
           </a>
           <a className="nav-ritorno" href="./#sogno"><span aria-hidden="true">←</span> Roccia Tech</a>
           <nav className="nav-capitoli" aria-label="Capitoli">
-            <a href={Copertina === Anatomia ? '#top' : '?armatura'}>Anatomia</a>
+            <a href={anatomia ? '?armatura' : '?armatura&intro=anatomia'}>{anatomia ? 'Fanteria 01' : 'Anatomia'}</a>
             <a href="#lati">Racconto</a>
             <a href="#nucleo">Nucleo</a>
           </nav>

@@ -56,10 +56,13 @@ main>section[data-lontana] *,main>section[data-lontana] *::before,main>section[d
   .nav-ritorno{font-size:15px;gap:5px}
   .nav-capitoli{gap:14px}
   .nav-capitoli a{font-size:10px;letter-spacing:.05em}
-  .nav-capitoli a:first-child{display:none}
 }
 @media(max-width:490px){
-  .nav-bar{gap:10px}
   .nav-capitoli a:last-child{display:none}
+  .nav-bar{gap:10px}
+  .nav-capitoli{gap:10px}
   .nav-capitoli a[href="#lati"]::after{content:" ↓";color:var(--anima)}
+}
+@media(max-width:379px){
+  .nav-capitoli a[href="#lati"]{display:none}
 }
