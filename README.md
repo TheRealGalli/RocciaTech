@@ -15,13 +15,18 @@
 Roccia Industries has six gems. **Roccia Tech holds the Soul Gem**: the vision that gives every piece a soul.
 
 Music makes it eternal, Games makes it playable, Tech makes you *see* what comes next and then builds it.
-The new **[Roccia Tech](https://rocciatech.com)** homepage opens with [Roccia MCP](https://rocciamcp.com/), an open source music studio. Switch between four arrangements of *Supercastle* at the same playback position, see how the AI writes editable notes, and explore our plans for Roccia Vision.
+[Roccia MCP](https://rocciamcp.com/) connects two open-source tools on your computer. Use either on its own or bring both into the same AI project.
+
+- [Roccia Audio](https://rocciatech.com/#tecnologia) lets you compose, record, compare versions and export a mix. Try switching between four arrangements of *Supercastle* at the same playback position.
+- [Roccia Vision](https://rocciatech.com/#vision) is a local engine for 3D design, physics, particle animation and film. Scroll around the crown, then explore [model construction](https://github.com/TheRealGalli/RocciaVision#from-parts-to-motion), [music-driven shots](https://github.com/TheRealGalli/RocciaVision#from-a-song-to-its-video) and [live interaction](https://github.com/TheRealGalli/RocciaVision#real-time-interaction).
+
+[Start with Roccia MCP](https://github.com/TheRealGalli/roccia-mcp#readme). Audio comes with the starter. Vision is available separately.
 
 The **Il nostro sogno** section leads to the original Fanteria 01 concept.
 
 > *Il nuovo King non aspetta il futuro. Lo indossa.*
 
-### 👁️ The vision
+### 👁️ The hardware concept
 
 A helmet that sees for you. Three eyes on the forehead, micro cameras looking behind and to the sides, two screens
 inside, one per eye. **No windows, no blind spots, 360° vision.** Roccia's own models run inside the helmet, and the

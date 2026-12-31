@@ -6,22 +6,46 @@ import { Icon } from './Icon'
 import Letters, { type Score, type Shot } from './Letters'
 import './journey.css'
 
-const stages = [
+const views = [
   {
-    name: 'Musica',
-    time: 'Oggi',
-    brand: 'Roccia',
-    title: 'MCP',
-    words: 'Il tuo studio, aperto all’AI.',
-    copy: 'Roccia MCP è già disponibile. Ora lavoriamo sull’ascolto del mix, sulle forme d’onda e su nuovi strumenti per la tua libreria.',
+    label: 'Modelli 3D',
+    id: 'vision-modelli',
+    position: 0,
+    text: 'Dal cerchio d’oro ai singoli rubini, ogni parte della corona è fatta di punti nello spazio. Scorri per ruotarla.',
+    guide: 'from-parts-to-motion',
   },
   {
-    name: 'Giochi',
-    time: 'Medio termine',
+    label: 'Video',
+    id: 'vision-video',
+    position: 0.6,
+    text: 'Usa lo stesso modello in un video. Fai vibrare la corona sui bassi, separa le particelle e ricomponile sul ritornello.',
+    guide: 'from-a-song-to-its-video',
+  },
+  {
+    label: 'Live',
+    id: 'vision-live',
+    position: 1.12,
+    text: 'Con la videocamera puoi guidare le particelle con le mani o animare una maschera con le espressioni del viso.',
+    guide: 'real-time-interaction',
+  },
+]
+
+const stages = [
+  {
+    name: 'Audio',
+    time: 'Disponibile',
+    brand: 'Roccia',
+    title: 'Audio',
+    words: 'Un brano, più versioni.',
+    copy: 'Ascolta Supercastle. Passa da un arrangiamento all’altro senza perdere il punto del brano. In Roccia MCP puoi confrontare anche le tue versioni.',
+  },
+  {
+    name: 'Vision',
+    time: 'Disponibile',
     brand: 'Roccia',
     title: 'Vision',
     words: 'Dalla scena al gioco.',
-    copy: 'Il prossimo passo è un motore di gioco open source. Con l’AI potrai combinare modelli e texture, costruire livelli e muovere le telecamere.',
+    copy: 'Oggi puoi simulare urti e animare oggetti 3D. Stiamo lavorando per riusare gli stessi modelli e movimenti in un livello giocabile.',
   },
   {
     name: 'Cloud',
@@ -36,8 +60,8 @@ const stages = [
     time: 'Lungo termine',
     brand: 'Roc',
     title: 'Hardware',
-    words: 'La realtà virtuale di Roccia Vision.',
-    copy: 'Vogliamo progettare i nostri circuiti e dispositivi. Il primo concept è un paio di occhiali programmabili per il palco del King.',
+    words: 'Occhiali per il palco.',
+    copy: 'Il primo concept del King è un paio di occhiali programmabili. Vogliamo portare le scene di Vision dal monitor al palco.',
   },
 ]
 const ids = ['musica', 'giochi', 'cloud', 'hardware']
@@ -57,8 +81,17 @@ export default function Journey(props: Score) {
   const shot: Shot = useRef({ p: -pre, bridge: 0, arrival: 1 })
   const [focus, setFocus] = useState(-1)
   const prev = useRef(-1)
+  const [view, setView] = useState(0)
+  const lastView = useRef(0)
   useFilmScroll(stage, filmDistance, (position, blur, reduced, el) => {
     const at = Math.max(0, position) - pre
+    // Each example follows the existing crown shot, including backwards
+    // navigation. Only update React when a new part of the shot is reached.
+    const nextView = position < 0.4 ? 0 : position < 0.93 ? 1 : 2
+    if (lastView.current !== nextView) {
+      lastView.current = nextView
+      setView(nextView)
+    }
     el.toggleAttribute('data-entering', position < -0.06 && position > -1)
     const arrival = reduced ? 0 : tratto(-position, 0.04, 0.73)
     const index = at < -0.47 ? -1 : at < 0.82 ? 0 : at < 1.91 ? 1 : at < 3.01 ? 2 : 3
@@ -95,6 +128,9 @@ export default function Journey(props: Score) {
       style={{ height: (pre + total + 1) * 100 + 'svh' }}
       data-focus={focus}
     >
+      {views.map(({ id, position }) => (
+        <i className="rv-marker" key={id} id={id} style={marker(position - pre)} aria-hidden="true" />
+      ))}
       <i className="rv-marker" id="roadmap" style={marker(0)} aria-hidden="true" />
       {ids.map((id, i) => (
         <i className="rv-marker" aria-hidden="true" key={id} id={id} style={marker(marks[i])} />
@@ -105,15 +141,32 @@ export default function Journey(props: Score) {
           <div className="rv-sticky">
             <div className="rt-wrap rv-vision-frame">
               <div className="rv-copy">
-                <div className="rt-kicker">Ricerca e sviluppo</div>
+                <div className="rt-kicker">Motore 3D open source</div>
                 <h2>
                   Roccia <em>Vision</em>
                 </h2>
-                <p>Una nuvola, infinite forme.</p>
-                <p>Scorri per cambiare forma. Con la musica, ogni superficie vibra a modo suo.</p>
-                <a className="rt-link" href="#roadmap">
-                  Le prossime tappe <Icon name="down" size={16} />
-                </a>
+                <p>Progetta in 3D, simula urti e anima le particelle.</p>
+                <nav className="rv-topics" aria-label="Roccia Vision in pratica">
+                  {views.map(({ id, label }, i) => (
+                    <a key={id} href={'#' + id} aria-current={i === view ? 'step' : undefined}>
+                      {label}
+                    </a>
+                  ))}
+                </nav>
+                <div className="rv-examples" aria-live="polite">
+                  {views.map(({ id, text }, i) => (
+                    <span key={id} aria-hidden={i !== view}>{text}</span>
+                  ))}
+                </div>
+                <div className="rv-actions">
+                  <a className="rt-link" href={'https://github.com/TheRealGalli/RocciaVision#' + views[view].guide}
+                     target="_blank" rel="noopener noreferrer">
+                    Vision su GitHub <Icon name="out" size={16} />
+                  </a>
+                  <a className="rt-link" href="#roadmap">
+                    Roadmap <Icon name="down" size={16} />
+                  </a>
+                </div>
               </div>
               <figure className="rv-hero-object">
                 <div className="rv-letters" aria-hidden="true" />

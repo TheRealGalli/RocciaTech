@@ -94,9 +94,9 @@
   }
 }
 @media (min-width: 721px) and (max-width: 860px) {
-  .tech-nav-links a[href='#hardware'] {
-    display: none;
-  }
+  .tech-nav-bar {gap: 16px}
+  .tech-nav-links {gap: 14px}
+  .tech-nav .tech-nav-links a {font-size: 11px; letter-spacing: .05em}
 }
 @media (max-width: 720px) {
   .tech-nav-bar {

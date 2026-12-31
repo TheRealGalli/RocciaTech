@@ -61,13 +61,12 @@ export default function Studio(props: Score) {
   return (
     <section ref={stage} id="tecnologia" className="rt-section rt-studio" aria-labelledby="rt-studio-title">
       <div className="rt-wrap">
-        <div className="rt-kicker">Come funziona</div>
-        <h2 id="rt-studio-title">Dentro lo studio</h2>
+        <div className="rt-kicker">Composizione e produzione</div>
+        <h2 id="rt-studio-title">Roccia <em>Audio</em></h2>
         <div className="rt-workspace">
           <div className="rt-tour">
             <p>
-              Roccia MCP è gratuito e open source. Collega l’AI che usi, importa i tuoi suoni e lavora sulle
-              singole tracce.
+              Parti dalla tua voce o da un’idea. Con la tua AI puoi scrivere un brano, cambiare un singolo suono e confrontare le versioni.
             </p>
             <div className="rt-choices" role="group" aria-label="Fasi di produzione">
               {steps.map(({ label }, j) => (
@@ -111,11 +110,11 @@ export default function Studio(props: Score) {
             </div>
             <a
               className="rt-link"
-              href={repo + '/blob/main/docs/install.md'}
+              href={repo + '#readme'}
               target="_blank"
               rel="noopener noreferrer"
             >
-              Guida all’installazione <Icon name="out" size={17} />
+              Inizia su GitHub <Icon name="out" size={17} />
             </a>
           </div>
           <a className="rt-screen" href={studio} target="_blank" rel="noopener noreferrer">
@@ -137,12 +136,11 @@ export default function Studio(props: Score) {
         </div>
         <aside className="rt-studio-analysis" aria-labelledby="rt-analysis-title">
           <div>
-            <span className="rt-label">In sviluppo</span>
-            <h3 id="rt-analysis-title">Analizza Suono</h3>
+            <span className="rt-label">Audio + Vision</span>
+            <h3 id="rt-analysis-title">Il ritmo prende forma</h3>
           </div>
           <p>
-            Intonazione, attacco e frequenze. Stiamo portando queste misure nello studio per confrontare due
-            versioni del mix.
+            Premi play e cambia arrangiamento. Bassi, medi e alti muovono le particelle delle cuffie e della corona che trovi più avanti.
           </p>
           <Bands {...props} />
         </aside>

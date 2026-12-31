@@ -4,10 +4,10 @@ import './header.css'
 
 const links = [
   ['mcp', 'Roccia MCP'],
-
-  ['vision', 'Roccia Vision'],
+  ['tecnologia', 'Audio'],
+  ['vision', 'Vision'],
   ['roadmap', 'Roadmap'],
-  ['hardware', 'Roc Hardware'],
+  ['hardware', 'Hardware'],
 ]
 
 export default function Header() {

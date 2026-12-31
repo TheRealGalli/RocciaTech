@@ -303,9 +303,6 @@
   .rv-hero-object {
     margin: 0;
   }
-  .rt[data-started='true'] .rv-vision-frame {
-    transform: translateY(-4svh);
-  }
   .rv-hero-object .rv-letters {
     width: min(86vw, 41svh);
   }
@@ -418,6 +415,7 @@
     grid-row: 1;
   }
   .rv-hero-object {
+    align-self: center;
     grid-column: 2;
     grid-row: 1;
   }
@@ -466,4 +464,73 @@
   .rv-eyewear {
     width: min(109%, 73svh);
   }
+}
+
+/* Match Audio's controls. Keep the text and the point cloud stationary as
+   each example becomes current. */
+.rv-topics, .rv-actions {
+  display:flex;
+  align-items:center;
+  gap:clamp(18px, 2.2vw, 36px);
+}
+.rv-topics {
+  border-bottom:1px solid var(--line);
+  margin:clamp(10px,2svh,24px) 0 14px;
+}
+.rv-topics a {
+  font-size:clamp(14px,1.22vw,19px);
+  font-weight:700;
+  padding-block:12px;
+  color:var(--ink);
+  border-bottom:2px solid transparent;
+}
+.rv-topics a[aria-current],.rv-topics a:hover {
+  color:var(--orange);
+  border-color:currentColor;
+}
+.rv-examples {
+  display:grid;
+  color:var(--ink);
+  font-size:clamp(16px,1.24vw,22px);
+  line-height:1.55;
+  text-wrap:pretty;
+  max-width:42ch;
+}
+.rv-examples span {grid-area:1/1}
+.rv-examples [aria-hidden=true] {visibility:hidden}
+.rt .rv-actions .rt-link {margin-top:12px;min-height:44px}
+.rt .rv-actions .rt-link:last-child {color:var(--ink)}
+@media(max-width:760px),(max-height:640px) {
+  .rv-topics {margin:6px 0 8px}
+  .rv-examples {font-size:14px;line-height:1.4;max-width:52ch}
+  .rt .rv-actions .rt-link {margin-top:2px;font-size:13px;gap:6px}
+}
+@media(max-height:500px) {
+  .rv-examples {font-size:12px}
+  .rv-topics {margin:2px 0 6px}
+  .rv-topics a {font-size:12px;padding-block:8px}
+  .rv-actions {gap:14px}
+  .rt .rv-actions .rt-link {font-size:12px;min-height:36px}
+}
+
+/* Give the playing track its own space. The crown scales with the
+   space left after the text, including when a translation wraps. */
+@media (max-width:760px) and (min-height:501px) {
+  .rv-vision-frame {padding-block:8px}
+  .rt[data-started='true'] .rv-cinema .rv-sticky {
+    padding-bottom: calc(70px + max(12px, env(safe-area-inset-bottom)));
+  }
+  .rv-vision-frame {max-height:100%; min-height:0}
+  .rv-cinema .rv-sticky {grid-template-rows:minmax(0,1fr)}
+  .rv-hero-object {min-height:0; flex:0 1 min(86vw,41svh); align-items:center; container-type:size}
+  @supports (height: 1cqh) {
+    .rv-hero-object .rv-letters {width:min(86vw,100cqh)}
+  }
+}
+@media (max-width:760px) and (max-height:660px) {
+  .rt[data-started='true'] .rv-hero-object figcaption {display:none}
+}
+@media (max-height:500px) {
+  .rt[data-started='true'] .rv-mini {right:12px; transform:none; bottom:8px}
+  .rt[data-started='true'] .rv-hero-object {transform:translateY(-28px)}
 }

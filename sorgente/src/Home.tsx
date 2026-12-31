@@ -73,21 +73,21 @@ export default function Home() {
                       <i key={i} style={{ height: h }} />
                     ))}
                   </span>
-                  Studio musicale open source
+                  Audio + Vision · Gratis e open source
                 </p>
                 <h1 id="rt-title">
                   Roccia <em>MCP</em>
                 </h1>
-                <p className="rt-lead">La tua AI scrive. Tu decidi ogni nota.</p>
+                <p className="rt-lead">Dalla prima nota all’ultima scena.</p>
                 <p className="rt-copy">
-                  Il tuo studio, i tuoi suoni. Premi play e ascolta la stessa voce in quattro arrangiamenti.
+                  Crea musica con Roccia Audio, modelli 3D e video con Roccia Vision. La tua AI scrive il codice, il tuo computer lo esegue.
                 </p>
                 <div className="rt-actions">
                   <a className="rt-primary" href={studio} target="_blank" rel="noopener noreferrer">
                     Apri Roccia MCP <Icon name="out" size={19} />
                   </a>
-                  <a className="rt-secondary" href="#tecnologia">
-                    Come funziona <Icon name="down" size={17} />
+                  <a className="rt-secondary" href="#vision">
+                    Scopri Vision <Icon name="down" size={17} />
                   </a>
                 </div>
               </div>
