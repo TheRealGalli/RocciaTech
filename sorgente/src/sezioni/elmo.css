@@ -55,7 +55,6 @@
 
 /* --- voci delle telecamere (componente comune Voce): stesso riquadro del piano */
 .s-elmo__voci{position:absolute; left:6%; top:6%; width:88%; height:88%; pointer-events:none}
-.s-elmo__legenda{display:none}
 
 /* --- tempo 1: in basso a destra, il titolo si scopre da sinistra */
 .s-elmo__uno{position:absolute; z-index:2; right:var(--pad); bottom:9svh; width:min(360px, 30vw); opacity:var(--t1);
@@ -94,14 +93,7 @@
   .s-elmo__tempi{display:none}
   .s-elmo__quadro{top:var(--alto); transform:none}
   .s-elmo__giro{transform:none}
-  .s-elmo__legenda{position:absolute; left:calc(50% - 50vw + var(--pad)); width:calc(100vw - 2 * var(--pad)); top:95%; display:flex; gap:6px}
-  .s-elmo__legenda .voce{flex:1 1 0; min-width:0; grid-template-columns:minmax(0,1fr)}
-  .s-elmo__legenda .voce__punto{display:none}
-  .s-elmo__legenda .voce__carta{display:grid; grid-template-columns:minmax(0,1fr); padding:5px 7px; overflow:hidden}
-  .s-elmo__legenda .voce__nome{font-size:13px}
-  .s-elmo__legenda .voce__nota{font-size:10px; letter-spacing:0; line-height:1.3}
   .s-elmo__uno,.s-elmo__due,.s-elmo__tre{top:var(--sotto); left:var(--pad); right:var(--pad); bottom:auto; width:auto; transform:none}
-  .s-elmo__uno{top:calc(var(--sotto) + 54px)}
   .s-elmo__uno .h2{font-size:clamp(30px,8.6vw,40px); margin-top:6px}
   .s-elmo__uno .lead{font-size:16px; margin-top:10px}
   .s-elmo__fermo::after{display:none}

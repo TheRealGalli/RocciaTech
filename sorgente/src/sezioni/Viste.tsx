@@ -9,12 +9,12 @@ import './viste.css'
    Tutto è funzione dell'avanzamento t: si scorre all'indietro e tutto torna com'era.
    Si disegna solo dentro la chiamata di useAvanza (che arriva solo se t cambia e la sezione è vicina): nessun ciclo continuo. */
 
-type Vista = { nome: string; titolo: string; alt: string; testo: string[] }
+type Vista = { nome: string; titolo: string; alt: string }
 const VISTE: Vista[] = [
-  { nome: 'profilo', titolo: 'Profilo', alt: 'Fanteria 01 di profilo', testo: ['Motori a spalla, anca, ginocchio e caviglia.', 'Un’asta li unisce e scende fino alla suola.'] },
-  { nome: 'retro', titolo: 'Schiena', alt: 'Fanteria 01 vista da dietro: spina a segmenti e due batterie', testo: ['Una spina a segmenti regge tutto.', 'Ai lati, due batterie che si sfilano con una mano.'] },
-  { nome: 'sezione', titolo: 'Aperta', alt: 'Fanteria 01 con metà delle placche rimosse', testo: ['Sotto le placche: tuta, telaio, motori, cavi.', 'Nient’altro.'] },
-  { nome: 'esploso', titolo: 'Smontata', alt: 'Fanteria 01 con tutte le placche separate attorno alla tuta', testo: ['Ogni placca si toglie senza toccare le altre.', 'Si ripara un pezzo, non l’armatura.'] },
+  { nome: 'profilo', titolo: 'Profilo', alt: 'Fanteria 01 di profilo' },
+  { nome: 'retro', titolo: 'Schiena', alt: 'Fanteria 01 vista da dietro: spina a segmenti e due batterie' },
+  { nome: 'sezione', titolo: 'Aperta', alt: 'Fanteria 01 con metà delle placche rimosse' },
+  { nome: 'esploso', titolo: 'Smontata', alt: 'Fanteria 01 con tutte le placche separate attorno alla tuta' },
 ]
 // Punto della scena (t) in cui ogni vista è ferma e piena: lì portano i punti dell'indicatore.
 const SOSTA = [0.1, 0.375, 0.625, 0.9]
@@ -37,7 +37,7 @@ const PLACCHE = [
   { x: 0.655, y: 0.69, d: 1, n: 'motore · ginocchio' },
 ]
 
-/* Telefono (deciso al caricamento, come in App.tsx): niente indice laterale, legenda scritta sotto la vista smontata,
+/* Telefono (deciso al caricamento, come in App.tsx): niente indice laterale
    e la prima vista non è «già lì»: si compone in caratteri mentre la scena sale dal fondo dello schermo. */
 const TEL = matchMedia('(max-width: 820px)').matches
 
@@ -45,45 +45,8 @@ const Intestazione = () => (
   <header className="vi-testa">
     <span className="eyebrow">Da ogni lato</span>
     <h2 className="h2" id="viste-titolo">Niente da nascondere.</h2>
-    <p className="lead stretto vi-lead">Il King la mostra intera, poi la apre. Ogni pezzo ha un posto e un motivo.</p>
   </header>
 )
-
-/* Il nome e il testo della vista: ogni fase entra in un modo suo. */
-function Didascalia({ f }: { f: number }) {
-  const v = VISTE[f]
-  if (f === 0) return ( // lettera per lettera
-    <div className="vi-dida vi-d0">
-      <h3 className="vi-nome">{[...v.titolo].map((c, i) => <span key={i} style={{ '--i': i } as CSSProperties}>{c}</span>)}</h3>
-      <p className="vi-testo">{v.testo.join(' ')}</p>
-    </div>
-  )
-  if (f === 1) return ( // da una maschera che si apre dal centro
-    <div className="vi-dida vi-d1">
-      <h3 className="vi-nome"><span>{v.titolo}</span></h3>
-      <p className="vi-testo">{v.testo.join(' ')}</p>
-    </div>
-  )
-  if (f === 2) return ( // il nome grande scorre dietro la figura (vedi .vi-fondo): qui resta sottile
-    <div className="vi-dida vi-d2">
-      <h3 className="vi-nome">{v.titolo}</h3>
-      <p className="vi-testo">{v.testo.join(' ')}</p>
-    </div>
-  )
-  return ( // righe di terminale
-    <div className="vi-dida vi-d3">
-      <h3 className="vi-nome vi-riga" style={{ '--i': 0 } as CSSProperties}><span>&gt; {v.titolo.toLowerCase()}</span></h3>
-      {v.testo.map((r, i) => <p key={i} className="vi-testo vi-riga" style={{ '--i': i + 1 } as CSSProperties}><span>&gt; {r}</span></p>)}
-      <p className="vi-riga vi-cursore" style={{ '--i': 3 } as CSSProperties} aria-hidden="true"><span>&gt; </span><i /></p>
-      {/* telefono: sulla figura stanno solo i numeri, i nomi delle placche si leggono qui */}
-      {TEL && (
-        <ul className="vi-legenda">
-          {PLACCHE.map((p, i) => <li key={p.n} style={{ '--i': i } as CSSProperties}><b>{due(i + 1)}</b>{p.n}</li>)}
-        </ul>
-      )}
-    </div>
-  )
-}
 
 /* ------------------------------------------------------------------------------------------------
    Motore di disegno: due tele 2D.
@@ -334,6 +297,7 @@ function creaScena(fig: HTMLElement, piano: HTMLCanvasElement, scia: HTMLCanvasE
       }
     }
     // fili ed etichette: compaiono quando l'onda arriva alla placca, restano a vista smontata
+    if (TEL) return
     const corto = corta
     c.setTransform(d, 0, 0, d, 0, 0)
     c.font = `500 ${corto ? 10 : 11}px ${MONO}`; c.textBaseline = 'middle'; c.lineWidth = 1
@@ -437,7 +401,6 @@ export default function Viste() {
     s.setProperty('--x', k2.toFixed(4))
     s.setProperty('--lin', linea.toFixed(3))
     s.setProperty('--k3', k3.toFixed(4))
-    s.setProperty('--fondo', tratto(t, 0.42, 0.78).toFixed(4))
     scena.current?.disegna(t)
 
     const f = faseDi(t)
@@ -484,7 +447,6 @@ export default function Viste() {
               <img src={img(v.nome)} alt={v.alt} width={864} height={1152} loading="lazy" decoding="async" />
               <b className="vi-num">{due(i + 1)}/04</b>
               <h3 className="vi-nome">{v.titolo}</h3>
-              <p className="vi-testo">{v.testo.join(' ')}</p>
             </li>
           ))}
         </ul>
@@ -493,12 +455,9 @@ export default function Viste() {
   )
 
   return (
-    <section ref={ref} className={`s-viste f-${fase}${corta ? ' is-corta' : ''}${TEL ? ' is-tel' : ''}`} id="lati" aria-labelledby="viste-titolo">
+    <section ref={ref} className={`s-viste${corta ? ' is-corta' : ''}${TEL ? ' is-tel' : ''}`} id="lati" aria-labelledby="viste-titolo">
       {TEL && <div className="vi-soglia" ref={soglia} aria-hidden="true" />}
       <div className="vi-palco">
-        {/* il nome «Aperta» enorme e semitrasparente che scorre dietro la figura */}
-        <div className="vi-fondo" aria-hidden="true"><span>{VISTE[2].titolo}</span></div>
-
         <Intestazione />
 
         <div className="vi-figura" ref={figRef}>
@@ -523,7 +482,7 @@ export default function Viste() {
           <span className="vi-di">/04</span>
         </div>
 
-        <div className="vi-parole" aria-hidden="true"><Didascalia key={fase} f={fase} /></div>
+        <h3 key={fase} className="vi-parole vi-nome">{VISTE[fase].titolo}</h3>
 
         {!TEL && <nav className="vi-indice" aria-label="Le quattro viste">
           <span className="vi-binario" aria-hidden="true"><i /></span>
@@ -534,11 +493,6 @@ export default function Viste() {
             </button>
           ))}
         </nav>}
-
-        {/* per chi usa un lettore di schermo: le quattro viste per intero */}
-        <ul className="solo-lettori">
-          {VISTE.map(v => <li key={v.nome}><b>{v.titolo}.</b> {v.testo.join(' ')}</li>)}
-        </ul>
       </div>
     </section>
   )

@@ -6,21 +6,17 @@ import Voce, { type Vita } from '../Voce'
 import './elmo.css'
 
 /* Elmo: una scena ferma in tre tempi.
-   1 · fuori  — elmo chiuso; tre voci partono dalle telecamere della fronte; la linea rossa della visiera respira.
+   1 · fuori  — elmo chiuso; la linea rossa della visiera respira.
    2 · dentro — la visiera si alza: la foto si disfa in caratteri dal basso verso l'alto, i caratteri salgono come una scia
                 e dalla scia si ricompone l'elmo aperto; frasi grandi, una alla volta, parola per parola.
    3 · dietro — cambio di lato: la foto si disfa da destra, la scia corre in orizzontale e si ricompone la nuca;
-                una quarta voce (le micro telecamere che non si vedono) e la scheda battuta a macchina.
+                la voce sulla nuca (le micro telecamere che non si vedono) e la scheda battuta a macchina.
    Le foto non si deformano mai: si tagliano (clip-path) solo dove i caratteri le hanno già sostituite o raggiunte.
    Tutto è guidato da t (useAvanza): nel nodo si scrivono variabili CSS e tagli; la tela si ridisegna solo se cambia un passaggio. */
 
 // --- posizioni in percentuale dell'immagine 1024×1024: telecamere (fronte) e punto della micro telecamera (nuca, calotta in alto).
 type Etichetta = { cam: [number, number]; fine: [number, number]; lato: 'sx' | 'dx'; nome: string; nota: string }
-const ETICHETTE: Etichetta[] = [
-  { cam: [34.4, 31.1], fine: [3, 20], lato: 'sx', nome: 'Telecamera 01', nota: 'fronte, in alto' },
-  { cam: [28.1, 36.0], fine: [3, 46], lato: 'sx', nome: 'Telecamera 02', nota: 'fronte, a sinistra' },
-  { cam: [39.4, 36.1], fine: [93, 6], lato: 'dx', nome: 'Telecamera 03', nota: 'fronte, a destra' },
-]
+const OCCHI = [[34.4, 31.1], [28.1, 36.0], [39.4, 36.1]] as const
 const NUCA: Etichetta = { cam: [62.5, 19], fine: [93, 10], lato: 'dx', nome: 'Telecamera 04', nota: 'micro, sulla nuca' }
 
 // --- tempo 2: le frasi grandi (dalla parte «Vista e voce» del riferimento)
@@ -49,7 +45,6 @@ const NOTA3 = 'Altre non si vedono. Guardano dietro e ai lati, sempre. Nessun an
 
 // --- la linea del tempo (frazioni di t)
 const T = {
-  lab: (k: number) => 0.03 + k * 0.065,          // ogni voce della fronte
   esce1: [0.23, 0.27] as const,                    // testi del tempo 1 escono
   apre: [0.27, 0.37] as const,                     // passaggio 1: fronte → aperto (visiera che si alza)
   frasi: 0.375, frase: 0.061,                       // quattro frasi
@@ -58,8 +53,6 @@ const T = {
   scheda: (k: number) => 0.725 + k * 0.021,       // ogni riga in 0.019
   fine: [0.94, 0.98] as const,                     // la riga che chiude
 }
-// vita di ogni voce: prende forma una dopo l'altra, sparisce prima che l'elmo si apra
-const VITA = (k: number): Vita => [T.lab(k), T.lab(k) + 0.06, 0.205 + k * 0.01, 0.25 + k * 0.01]
 // la micro telecamera nasce quando la scheda arriva alla sua riga
 const VITA4: Vita = [T.scheda(7) - 0.01, T.scheda(7) + 0.05, 0.96, 0.995]
 
@@ -220,7 +213,7 @@ function ElmoScena() {
     s.setProperty('--dx', (sale - 1 + gira).toFixed(3))
     s.setProperty('--f2', (sale * (1 - gira)).toFixed(3))
 
-    // --- tempo 1: testo (le voci delle telecamere vanno da sole, vedi VITA)
+    // --- tempo 1: testo
     s.setProperty('--t1', (dolce(tratto(t, 0, 0.05)) * (1 - tratto(t, ...T.esce1))).toFixed(3))
 
     // --- tempo 2: una frase alla volta; --e = parole entrate (0..1), --x = uscita
@@ -305,20 +298,10 @@ function ElmoScena() {
             <canvas ref={tela} className="s-elmo__tela" aria-hidden="true" />
           </div>
 
-          {/* voci: stesso riquadro del piano (6%…94%), così i punti cadono sulle telecamere */}
           <div className="s-elmo__voci">
-            {ETICHETTE.map((e, k) => (
-              <Voce key={k} scena={sez} vita={VITA(k)} x={e.cam[0]} y={e.cam[1]} lato={e.lato}
-                lungo={Math.abs(e.fine[0] - e.cam[0])} alza={e.fine[1] - e.cam[1]} nome={e.nome} nota={e.nota}
-                telefono="nascosta" evita=".s-elmo__tempi, .s-elmo__uno" />
-            ))}
             <Voce scena={sez} vita={VITA4} x={NUCA.cam[0]} y={NUCA.cam[1]} lato={NUCA.lato}
               lungo={Math.abs(NUCA.fine[0] - NUCA.cam[0])} alza={NUCA.fine[1] - NUCA.cam[1]} nome={NUCA.nome} nota={NUCA.nota}
               evita=".s-elmo__tempi, .s-elmo__tre" />
-          </div>
-          {/* telefono: le stesse voci in riga sotto l'elmo */}
-          <div className="s-elmo__legenda">
-            {ETICHETTE.map((e, k) => <Voce key={k} scena={sez} vita={VITA(k)} forma="riga" nome={e.nome} nota={e.nota} />)}
           </div>
         </div>
 
@@ -369,7 +352,6 @@ function ElmoFermo() {
             <span className="eyebrow">Elmo · fuori</span>
             <h2 className="h2">Chiuso,<br />non ha finestre.</h2>
             <p className="lead">Tre occhi sulla fronte guardano fuori; dentro, il King vede tutto. Visiera scura, una linea rossa, prese d’aria sulle guance.</p>
-            <ul className="s-elmo__elenco">{ETICHETTE.map(e => <li key={e.nome}>{e.nome} · {e.nota}</li>)}</ul>
           </div>
         </div>
         <div className="s-elmo__passo">
@@ -589,8 +571,8 @@ function ElmoTel() {
             <img ref={imR} className="s-elmo__foto s-elmo__foto--retro" src={img('elmo-retro')} width={1024} height={1024}
               alt="La nuca dell’elmo: una ventola dietro la griglia e la presa dati" loading="lazy" decoding="async" draggable={false} />
             <i className="s-elmo__respiro" aria-hidden="true" />
-            {ETICHETTE.map((e, k) => (
-              <i key={k} className="s-elmo__occhio" aria-hidden="true" style={v({ left: e.cam[0] + '%', top: e.cam[1] + '%', '--i': k })} />
+            {OCCHI.map(([x, y], k) => (
+              <i key={k} className="s-elmo__occhio" aria-hidden="true" style={v({ left: x + '%', top: y + '%', '--i': k })} />
             ))}
           </div>
           <canvas ref={tela} className="s-elmo__tela" aria-hidden="true" />
