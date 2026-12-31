@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import './footer.css'
 
-const offline = location.protocol === 'file:'
+const offline = !import.meta.env.SSR && location.protocol === 'file:'
 const B = offline ? 'https://rocciatech.com/' : import.meta.env.BASE_URL
 
 const gems = [

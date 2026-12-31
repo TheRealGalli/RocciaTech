@@ -71,7 +71,16 @@ export default function Letters({ shot, mode, energy }: { shot: Shot } & Score) 
         prev = pose
         painted = color.current
         lastPulse = pulse
-        draw(sources, pose, pulse, painted)
+        const move = pulse.motion
+        const optics = pose.optics
+        const shotPose = move && optics ? { ...pose, optics: {
+          ...optics, yaw: optics.yaw + 0.56 * move.yaw, pitch: optics.pitch + 0.68 * move.nod,
+        } } : pose
+        const rendered = draw(sources, shotPose, pulse, painted)
+        // The footer may be visible before a fast swipe has settled or
+        // before the visor has downloaded. Wait for its actual projection.
+        el.toggleAttribute('data-landed', rendered && !!sources.occhiali && pose.p >= 3.55 &&
+          (reduced.matches || (pose.p > 5.13 && (pose.blur ?? 0) < 0.16)))
       },
       () => (innerWidth < 761 ? 31 : 16),
     )
@@ -125,18 +134,21 @@ export default function Letters({ shot, mode, energy }: { shot: Shot } & Score) 
         worker!.postMessage({ name, bytes })
       })
     }
-    let loading = false
+    const pending = new Set(forms)
+    let loading = false, started = false
     const preload = async () => {
-      if (loading) return
+      if (!started || loading || !pending.size) return
       loading = true
       try {
         worker = new Formation()
       } catch {
         worker = undefined
       }
-      const pending = new Set(forms)
       while (pending.size && !abort.signal.aborted) {
-        const p = shot.current.p
+        // Warm the next visible object, not the entire film on entry.
+        if (!active && pending.size < forms.length) break
+        const pinned = stage.parentElement!.getBoundingClientRect()
+        const p = -pinned.top / Math.max(1, stage.clientHeight) - 2.25
         const current = p < -0.035 ? 0 : p < 1.12 ? 1 : p < 2.22 ? 2 : p < 3.27 ? 3 : 4
         const name = Array.from(pending).sort(
           (a, b) => Math.abs(forms.indexOf(a) - current) - Math.abs(forms.indexOf(b) - current),
@@ -158,20 +170,23 @@ export default function Letters({ shot, mode, energy }: { shot: Shot } & Score) 
       }
       worker?.terminate()
       worker = undefined
+      loading = false
     }
     const ahead = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return
         ahead.disconnect()
         init()
+        started = true
         void preload()
       },
-      { rootMargin: '1800px 0px' },
+      { rootMargin: '0px 0px 550px 0px' },
     )
     ahead.observe(stage)
     const watch = new IntersectionObserver(
       ([entry]) => {
         active = entry.isIntersecting
+        if (active) void preload()
         refresh()
       },
       { rootMargin: '90px 0px' },

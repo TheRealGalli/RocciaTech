@@ -1,3 +1,4 @@
+import type { Movement } from './movement'
 import { makeResonance, resolution } from './resonance'
 export const tones = [
   { accent: '#ff882f', core: [1, 0.105, 0.009], tint: '#ffb657' },
@@ -5,8 +6,8 @@ export const tones = [
   { accent: '#ff6265', core: [1, 0.035, 0.08], tint: '#ffa786' },
   { accent: '#bf93ff', core: [0.4, 0.09, 1], tint: '#fbcaff' },
 ]
-export type Pulse = { bass: number; mid: number; high: number; attack: number; clock: number }
-export const rest = () => ({ bass: 0, mid: 0, high: 0, attack: 0, clock: 0 })
+export type Pulse = { bass: number; mid: number; high: number; attack: number; clock: number; motion?: Movement }
+export const rest = (): Pulse => ({ bass: 0, mid: 0, high: 0, attack: 0, clock: 0 })
 export type Model = 'cuffie' | 'occhiali'
 export const modelUrl = (name: Model | 'corona' | 'citta' | 'vinile' | 'rete') =>
   import.meta.env.BASE_URL + 'vision/' + name + '.bin'
@@ -237,7 +238,7 @@ void main(){
  vec3 rgb=(light+glow)*mask; outColor=vec4(rgb,max(rgb.r,max(rgb.g,rgb.b)));
 }`
 
-export function createScene(gl: WebGL2RenderingContext, model: Model, bytes: ArrayBuffer) {
+export function createScene(gl: WebGL2RenderingContext, model: Model, bytes: ArrayBuffer, initial = bytes.byteLength) {
   const objects: (() => void)[] = []
   const program = (v: string, f: string) => compile(gl, objects, v, f)
   const phones = model === 'cuffie'
@@ -251,7 +252,14 @@ export function createScene(gl: WebGL2RenderingContext, model: Model, bytes: Arr
     vao = gl.createVertexArray()
   gl.bindVertexArray(vao)
   gl.bindBuffer(gl.ARRAY_BUFFER, points)
-  gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.STATIC_DRAW)
+  gl.bufferData(gl.ARRAY_BUFFER, bytes.byteLength, gl.STATIC_DRAW)
+  let uploaded = 0
+  function upload(end: number) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, points)
+    gl.bufferSubData(gl.ARRAY_BUFFER, uploaded, new Uint8Array(bytes, uploaded, end - uploaded))
+    uploaded = end
+  }
+  upload(initial)
   gl.vertexAttribPointer(0, 3, gl.UNSIGNED_SHORT, false, 8, 0)
   gl.vertexAttribPointer(1, 2, gl.UNSIGNED_BYTE, false, 8, 6)
   gl.enableVertexAttribArray(0)
@@ -281,7 +289,7 @@ export function createScene(gl: WebGL2RenderingContext, model: Model, bytes: Arr
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   let width = 0
-  function draw(yaw: number, pitch: number, mode: number, signal: Pulse, scatter = 0, blur = 0) {
+  function draw(yaw: number, pitch: number, mode: number, signal: Pulse, scatter = 0, blur = 0, count = uploaded / 8) {
     const w = gl.drawingBufferWidth,
       h = gl.drawingBufferHeight
     gl.viewport(0, 0, w, h)
@@ -303,7 +311,7 @@ export function createScene(gl: WebGL2RenderingContext, model: Model, bytes: Arr
     gl.uniform1f(u.mode, mode)
     gl.uniform1f(u.music, signal.clock)
     gl.uniform2f(u.orbit, yaw, pitch)
-    gl.uniform1f(u.size, w / 1050)
+    gl.uniform1f(u.size, (w / 1050) * Math.pow(bytes.byteLength / (8 * count), 0.39))
     gl.uniform1f(u.scatter, scatter)
     gl.uniform4fv(u.weave, weaves[mode])
     gl.uniform3fv(u.pigment, tones[mode].core)
@@ -311,13 +319,13 @@ export function createScene(gl: WebGL2RenderingContext, model: Model, bytes: Arr
     gl.enable(gl.DEPTH_TEST)
     gl.uniform1i(u.depthOnly, 1)
     gl.colorMask(false, false, false, false)
-    gl.drawArrays(gl.POINTS, 0, bytes.byteLength / 8)
+    gl.drawArrays(gl.POINTS, 0, count)
     gl.depthMask(false)
     gl.colorMask(true, true, true, true)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR)
     gl.uniform1i(u.depthOnly, 0)
-    gl.drawArrays(gl.POINTS, 0, bytes.byteLength / 8)
+    gl.drawArrays(gl.POINTS, 0, count)
     gl.depthMask(true)
     gl.disable(gl.BLEND)
     gl.disable(gl.DEPTH_TEST)
@@ -331,6 +339,7 @@ export function createScene(gl: WebGL2RenderingContext, model: Model, bytes: Arr
   }
   return {
     draw,
+    upload,
     dispose() {
       objects.forEach((f) => f())
       gl.deleteBuffer(points)

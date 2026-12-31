@@ -7,8 +7,8 @@ import { useEffect, type RefObject } from 'react'
    L'elemento riceve sempre la variabile CSS --t (0..1): molte animazioni si fanno solo in CSS con calc(var(--t)).
    fn(t, el), se data, è chiamata al massimo una volta per fotogramma e solo mentre l'elemento è vicino allo schermo.
    Un solo ascoltatore di scroll e un solo requestAnimationFrame per tutto il sito: non aggiungerne altri per leggere lo scorrimento. */
-export const fermo = matchMedia('(prefers-reduced-motion: reduce)').matches   // meno movimento: mostrare lo stato finale
-export const tocco = matchMedia('(pointer: coarse)').matches                  // telefoni e tablet: alleggerire
+export const fermo = !import.meta.env.SSR && matchMedia('(prefers-reduced-motion: reduce)').matches   // meno movimento: mostrare lo stato finale
+export const tocco = !import.meta.env.SSR && matchMedia('(pointer: coarse)').matches                  // telefoni e tablet: alleggerire
 export const B = import.meta.env.BASE_URL
 export const img = (nome: string) => `${B}img/${nome}.webp`
 export const lim = (v: number, a = 0, b = 1) => Math.min(Math.max(v, a), b)
@@ -23,9 +23,10 @@ let id = 0
 /* Altezza stabile dello schermo. Su Safari innerHeight cambia quando la barra degli indirizzi rientra, e l'avanzamento
    di ogni scena saltava. Si misura una sonda alta 100svh (non cambia con la barra) e la si rilegge solo se cambia la larghezza. */
 let altoS = 0, largoS = 0
-const sonda = document.createElement('div')
-sonda.style.cssText = 'position:fixed;left:0;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none'
+const sonda = import.meta.env.SSR ? null : document.createElement('div')
+if (sonda) sonda.style.cssText = 'position:fixed;left:0;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none'
 const alto = () => {
+  if (!sonda) return 0
   if (!altoS || innerWidth !== largoS) {
     if (!sonda.isConnected) document.documentElement.appendChild(sonda)
     largoS = innerWidth; altoS = sonda.offsetHeight || innerHeight
@@ -33,7 +34,7 @@ const alto = () => {
   return altoS
 }
 // sul computer la finestra si ridimensiona anche solo in altezza: lì si rilegge sempre
-addEventListener('resize', () => { if (!tocco || innerWidth !== largoS) altoS = 0 })
+if (!import.meta.env.SSR) addEventListener('resize', () => { if (!tocco || innerWidth !== largoS) altoS = 0 })
 const giro = () => {
   id = 0
   const H = alto()
@@ -52,7 +53,11 @@ const giro = () => {
   }
 }
 const chiedi = () => { if (!id) id = requestAnimationFrame(giro) }
-addEventListener('scroll', chiedi, { passive: true }); addEventListener('resize', chiedi); addEventListener('load', chiedi)
+if (!import.meta.env.SSR) {
+  addEventListener('scroll', chiedi, { passive: true })
+  addEventListener('resize', chiedi)
+  addEventListener('load', chiedi)
+}
 
 export function useAvanza<T extends HTMLElement>(ref: RefObject<T | null>, tipo: Tipo = 'passa', fn?: (t: number, el: HTMLElement) => void) {
   useEffect(() => {

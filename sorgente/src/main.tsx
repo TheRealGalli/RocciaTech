@@ -1,10 +1,14 @@
-import { lazy, StrictMode, Suspense, useLayoutEffect } from 'react'
-import { createRoot } from 'react-dom/client'
+import { StrictMode, useLayoutEffect, type ReactNode } from 'react'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 
 // Due ingressi indipendenti, anche per gli stili e le prove storiche dell'elmo.
 const query = new URLSearchParams(location.search)
 const armatura = query.has('armatura') || query.has('hud') || query.has('intro')
-const Pagina = armatura ? lazy(() => import('./App')) : lazy(() => import('./Home'))
+const root = document.getElementById('root')!
+if (armatura) {
+  root.replaceChildren()
+  document.querySelectorAll('link[data-home]').forEach(el => el.remove())
+}
 
 // A reload can inherit both a section hash and the last scroll offset.
 // Start a new visit at the hero. Preserve explicit deep links and the
@@ -17,10 +21,12 @@ if (startAtTop) {
   if (location.hash) history.replaceState(history.state, '', location.pathname + location.search)
 }
 
-function Ingresso() {
+function Ingresso({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     if (startAtTop) {
-      window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+      // A visitor can already scroll the pre-rendered page while JS loads.
+      if (navigation === 'reload' && !location.hash)
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
       // Restore native history handling once the initial navigation settles.
       const id = requestAnimationFrame(() => {
         history.scrollRestoration = 'auto'
@@ -31,13 +37,13 @@ function Ingresso() {
     if (id && navigation !== 'back_forward')
       document.getElementById(id)?.scrollIntoView({ behavior: 'instant' })
   }, [])
-  return <Pagina />
+  return children
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Suspense fallback={null}>
-      <Ingresso />
-    </Suspense>
-  </StrictMode>,
-)
+async function mount() {
+  const { default: Page } = armatura ? await import('./App') : await import('./Home')
+  const view = <StrictMode><Ingresso><Page /></Ingresso></StrictMode>
+  if (!armatura && root.hasChildNodes()) hydrateRoot(root, view)
+  else createRoot(root).render(view)
+}
+void mount()

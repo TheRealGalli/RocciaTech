@@ -3,6 +3,7 @@ import { createSoftware } from './software'
 import { guide, passage } from './transport'
 import { dolce, tratto } from '../roccia'
 import { lensRelease, makeResonance } from './resonance'
+import { neutral } from './movement'
 import { weaves, tones, type Pulse } from './material'
 import profiles from './vision.json'
 
@@ -24,13 +25,13 @@ const mix = (x: number, y: number, t: number) => x + (y - x) * t
 type Source = ReturnType<typeof unpack>
 export type Sources = Partial<Record<Form, Source>>
 
-export function camera(name: Form, p: number) {
+export function camera(name: Form, p: number, motion = neutral) {
   const crown = name === 'corona',
     disc = name === 'vinile',
     city = name === 'citta',
     net = name === 'rete'
   const h = p + 2.25
-  const yaw = crown
+  let yaw = crown
     ? 0.15 + 3.83 * h
     : disc
       ? 0.71 + 0.85 * (p - 0.12)
@@ -39,7 +40,7 @@ export function camera(name: Form, p: number) {
         : net
           ? 0.17 + 3.9 * (p - 2.36)
           : 0.745 - 0.52 * (1 - span(p, 3.19, 3.55))
-  const tilt = crown
+  let tilt = crown
     ? 0.11 + 0.27 * sin(h * 2.96)
     : disc
       ? 0.34 + 0.69 * (p - 0.12)
@@ -48,7 +49,10 @@ export function camera(name: Form, p: number) {
         : net
           ? 0.29 + 0.1 * sin(p * 6)
           : 0.393
-  const roll = crown ? -0.085 - 0.12 * sin(h * 4) : disc ? -0.35 + 0.48 * p : net ? 0.21 : city ? 0 : 0.07
+  let roll = crown ? -0.085 - 0.12 * sin(h * 4) : disc ? -0.35 + 0.48 * p : net ? 0.21 : city ? 0 : 0.07
+  yaw += motion.yaw * (net ? 1.65 : city ? 0.74 : disc ? 0.34 : 1.18)
+  tilt += motion.nod * (net ? 1.3 : city ? 0.46 : 0.8)
+  roll += motion.bank * (city ? 0.14 : crown ? 0.66 : 1)
   const cx = cos(yaw),
     sx = sin(yaw),
     cy = cos(tilt),
@@ -104,7 +108,8 @@ function project(
     net = name === 'rete'
   const cfg = profiles[name],
     tone = tones[mode].core
-  const { cx, sx, cy, sy, cr, sr, release, f } = camera(name, p)
+  const { cx, sx, cy, sy, cr, sr, release, f } = camera(name, p, s.motion)
+  const spin = s.motion?.spin ?? 0, c = cos(spin), sn = sin(spin)
   for (let i = 0; i < count; i++) {
     const j = Math.floor((i * n) / count) * 8,
       k = i * 7
@@ -278,6 +283,11 @@ function project(
     red = mix(red, tone[0], tint)
     green = mix(green, tone[1], tint)
     blue = mix(blue, tone[2], tint)
+    if (disc) {
+      const px = x
+      x = c * px - sn * y
+      y = sn * px + c * y
+    }
     const X = x * cx - z * sx,
       Z = z * cx + x * sx,
       Y = y * cy - Z * sy,

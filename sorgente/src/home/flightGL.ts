@@ -15,7 +15,7 @@ uniform vec4 weave;
 uniform vec2 counts;
 uniform int stage;
 uniform float time, music, shift, dotScale, arrival, mode;
-uniform vec2 beat;
+uniform vec2 beat, platter;
 uniform vec3 glasses;
 mat2 spin(float a){float c=cos(a), s=sin(a);return mat2(c,s,-s,c);}
 vec4 energyAt(float d){
@@ -138,6 +138,7 @@ Point pose(highp sampler2D tex,int which,int n){
      L*=(part==0?2.45:1.55)*(1.+.4*abs(air));
    }
  }
+ if(shape==1) a.xy=mat2(platter.x,platter.y,-platter.y,platter.x)*a.xy;
  a.xz=mat2(ang.x,ang.y,-ang.y,ang.x)*a.xz;
  a.yz=mat2(ang.z,ang.w,-ang.w,ang.z)*a.yz;
  a.xy=mat2(cam.x,cam.y,-cam.y,cam.x)*a.xy*cam.w/(1.-.164*a.z);
@@ -248,6 +249,7 @@ export function createFlightGL(gl: WebGL2RenderingContext) {
       'depthOnly',
       'arrival',
       'beat',
+      'platter',
       'glasses',
     ].map((k) => [k, uniform(k)]),
   )
@@ -308,7 +310,7 @@ export function createFlightGL(gl: WebGL2RenderingContext) {
       gl.bindTexture(gl.TEXTURE_2D, fields)
       const strip = resonance(name, mode, s, name !== 'occhiali')
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, which, resolution, 1, gl.RGBA, gl.FLOAT, strip)
-      const cam = camera(name, p),
+      const cam = camera(name, p, s.motion),
         cfg = profiles[name]
       const k = which * 4
       rot[k] = cam.cx
@@ -342,6 +344,8 @@ export function createFlightGL(gl: WebGL2RenderingContext) {
     gl.uniform4fv(u.weave, weaves[mode])
     gl.uniform3fv(u.pigment, tones[mode].core)
     gl.uniform1f(u.arrival, pose.arrival ?? 0)
+    const spin = s.motion?.spin ?? 0
+    gl.uniform2f(u.platter, Math.cos(spin), Math.sin(spin))
     gl.uniform2f(u.beat, s.bass, s.high)
     gl.uniform1f(u.shift, t)
     gl.uniform1f(u.time, p)

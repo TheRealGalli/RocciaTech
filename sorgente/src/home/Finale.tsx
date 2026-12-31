@@ -18,17 +18,16 @@ type Strand = {
 
 const lifetime = 150
 const samples = 160
-// Music, Games, Cards, Elixir, Karats, Tech. The last pulse finishes
-// exactly at the end of the scroll, even when it takes several swipes.
-const launches = [0, 0.084, 0.144, 0.228, 0.312, 0.39]
+// A single clock for the six Infinity gems. The footer starts the shot,
+// then travel is independent of wheel ticks, inertial scrolling and refresh rate.
+const launches = [0, 0.077, 0.154, 0.231, 0.308, 0.385]
+const travel = 1 - launches[5]
 function distance(strand: Strand, progress: number) {
   const start = launches[strand.index]
-  const phase = tratto(progress, start, start + 0.61)
-  if (phase === 1) return strand.length
-  const sample = phase * samples
-  const i = Math.floor(sample)
-  const k = i * 3 + 2
-  return strand.points[k] + (strand.points[k + 3] - strand.points[k]) * (sample - i)
+  const phase = tratto(progress, start, start + travel)
+  // The trace stores accumulated arc length. Sample a smooth speed profile
+  // in that metric so bends don't cause the comet to jump or stall.
+  return strand.length * dolce(phase)
 }
 
 // A different refraction for each colour. It dies away before the
@@ -116,9 +115,10 @@ function trace(
 function packet(g: CanvasRenderingContext2D, strand: Strand, now: number, power: number) {
   const { head, speed, length, points, sprite, moved } = strand
   const age = (now - moved) / lifetime
+  const ignition = dolce(tratto(head, 0, min(24, length * 0.08)))
   if (age >= 1) return false
   const tail = min(136, length * 0.36, speed * lifetime)
-  const count = Math.ceil(tail / 3)
+  const count = Math.ceil(tail / 4)
   let tipX = 0,
     tipY = 0,
     endX = 0,
@@ -136,7 +136,7 @@ function packet(g: CanvasRenderingContext2D, strand: Strand, now: number, power:
     const x = points[k - 3] + v * (points[k] - points[k - 3])
     const y = points[k - 2] + v * (points[k + 1] - points[k - 2])
     const r = (i === 0 ? 14 : 4 + 3.6 * light) * power
-    g.globalAlpha = light * light
+    g.globalAlpha = ignition * light * light
     if (i === 0) {
       tipX = x
       tipY = y
@@ -154,7 +154,7 @@ function packet(g: CanvasRenderingContext2D, strand: Strand, now: number, power:
   core.addColorStop(0.85, '#fff0')
   g.strokeStyle = core
   g.lineWidth = 1.45 * power
-  g.globalAlpha = (1 - age) ** 2
+  g.globalAlpha = ignition * (1 - age) ** 2
   g.stroke()
   g.beginPath()
   g.arc(tipX, tipY, 1.85 * power, 0, PI * 2)
@@ -174,6 +174,7 @@ export default function Finale({ energy }: Score) {
     const home = box.closest<HTMLElement>('.rt')!
     const footer = home.querySelector<HTMLElement>('.tech-foot')!
     const glasses = home.querySelector<HTMLElement>('.rv-eyewear')
+    const stage3D = home.querySelector('.rv-stage')!
     const gems = Array.from(footer.querySelectorAll<HTMLElement>('.tech-foot-gems a'))
     if (!g || !glasses || !gems.length) return
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -181,13 +182,14 @@ export default function Finale({ energy }: Score) {
     let canvasWidth = 0,
       canvasHeight = 0
     let progress = 0,
-      target = 0,
+      running = false,
       last = 0,
       fading = false,
       layout = true,
       dirty = true
     const hide = () => {
-      target = last = 0
+      running = false
+      last = 0
       fading = false
       layout = true
       canvas.hidden = true
@@ -196,11 +198,18 @@ export default function Finale({ energy }: Score) {
       const foot = footer.getBoundingClientRect()
       const seen = max(0, innerHeight - foot.top)
       home.style.setProperty('--dock', (innerHeight >= 520 ? seen : 0) + 'px')
-      if (reduced.matches || !seen || glasses.getAttribute('aria-hidden') === 'true') return hide()
-      // Each route is consumed once per page visit. Scrolling back,
-      // changing mix or rotating the phone cannot launch it again.
+      if (reduced.matches || !seen || glasses.getAttribute('aria-hidden') === 'true') {
+        // Arm a new pass only after leaving the shot, not on elastic overscroll.
+        if (glasses.getAttribute('aria-hidden') === 'true' || reduced.matches) {
+          progress = 0
+          for (const gem of gems) gem.removeAttribute('data-lit')
+        }
+        return hide()
+      }
       if (progress === 1 && !fading) return hide()
-      target = max(progress, tratto(seen, 0, foot.height - 2))
+      if (!running && (!stage3D.querySelector('.rv-flight[data-landed]') || seen < min(foot.height, innerHeight) * 0.78))
+        return hide()
+      running = true
       if (!layout && strands.length) {
         canvas.hidden = false
         return
@@ -249,13 +258,13 @@ export default function Finale({ energy }: Score) {
           dirty = false
           measure()
         }
-        if (!target || (!fading && progress === target)) return
-        const dt = last ? min(0.042, (now - last) / 1000) : 1 / 60
-        progress = min(target, progress + dt * 0.82)
-        last = progress === target ? 0 : now
+        if (!running) return
+        const dt = last ? min(0.05, (now - last) / 1000) : 0
+        progress = min(1, progress + dt / 1.48)
+        last = now
         const { attack, high, bass } = energy.current
         const power = 1 + 0.26 * attack + 0.08 * high + 0.14 * bass
-        if (fading) g.clearRect(0, 0, canvasWidth, canvasHeight)
+        g.clearRect(0, 0, canvasWidth, canvasHeight)
         fading = false
         for (const strand of strands) {
           const { link, length } = strand
@@ -267,16 +276,16 @@ export default function Finale({ energy }: Score) {
           // without restarting the comet after the gem has lit up.
           if (head !== strand.head) {
             const step = head - strand.head
-            strand.speed = Math.abs(step) / max(1, now - strand.moved)
+            strand.speed = Math.abs(step) / max(1, dt * 1000)
             strand.head = head
             strand.moved = now
           }
           if (packet(g, strand, now, power)) fading = true
         }
-        if (last || fading) surface.schedule()
+        if (progress < 1 || fading) surface.schedule()
         else if (progress === 1) hide()
       },
-      () => (dirty || last || fading ? 15 : 40),
+      () => 0,
     )
     update.current = () => {
       dirty = true
@@ -289,6 +298,7 @@ export default function Finale({ energy }: Score) {
     const edge = new IntersectionObserver(update.current)
     edge.observe(footer)
     const arrival = new MutationObserver(reflow)
+    arrival.observe(stage3D, { subtree: true, attributes: true, attributeFilter: ['data-landed'] })
     arrival.observe(glasses, { attributes: true, attributeFilter: ['aria-hidden'] })
     const resize = new ResizeObserver(reflow)
     for (const element of [box, footer, glasses, ...gems]) resize.observe(element)

@@ -3,6 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Hide the static home before the separate armour entry boots.
+      if (['armatura','hud','intro'].some(key => new URLSearchParams(location.search).has(key)))
+        document.documentElement.classList.add('armour-entry')
+    </script>
     <title>Roccia Tech · Roccia MCP, Audio e Vision</title>
     <meta name="description" content="Crea musica, modelli 3D e video con la tua AI. Scopri Roccia Audio e Roccia Vision, i due moduli open source di Roccia MCP che girano sul tuo computer." />
     <meta property="og:type" content="website" />
@@ -29,6 +34,7 @@
       @font-face{font-family:'Manrope Variable';src:url(/fonts/manrope.woff2) format('woff2');font-weight:200 800;font-style:normal;font-display:swap}
       @font-face{font-family:'JetBrains Mono';src:url(/fonts/mono.woff2) format('woff2');font-weight:500;font-style:normal;font-display:swap}
       html,body{background:#060505}
+      .armour-entry #root>.rt{display:none}
     </style>
   </head>
   <body>

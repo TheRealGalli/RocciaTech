@@ -2,8 +2,9 @@ import { invalidate, makeResonance, address, pulseAt } from './resonance'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
+import { movement, neutral } from './movement'
 import waves from '../onde.json'
-import { tones, rest, type Pulse } from './material'
+import { tones, type Pulse } from './material'
 import PlayerShell from './PlayerShell'
 import './player.css'
 
@@ -182,7 +183,9 @@ export default function RocciaPlayer({
     if (!el.paused) {
       intended.current = false
       el.pause()
-      seek(el.currentTime)
+      cursor.current = el.currentTime
+      setTime(el.currentTime)
+      repaint.current()
     } else {
       if (failed) el.load()
       if (el.ended || cursor.current >= length - 0.02) seek(0)
@@ -195,6 +198,12 @@ export default function RocciaPlayer({
     setTime(t)
     repaint.current()
     if (el.readyState >= 1) el.currentTime = t
+    if (el.paused) {
+      const sample = pulseAt(index, t)
+      sample.motion = movement(index, sample, energy.current.motion ?? neutral, 1)
+      energy.current = sample
+      invalidate()
+    }
   }
   const change = (delta: number, restart = false) => {
     const el = audio.current!,
@@ -211,11 +220,17 @@ export default function RocciaPlayer({
     el.preload = 'metadata'
     el.src = trackUrl(next)
     if (resume) play()
+    else {
+      const sample = pulseAt(next, time)
+      if (time) sample.motion = movement(next, sample, energy.current.motion ?? neutral, 1)
+      energy.current = sample
+      invalidate()
+    }
   }
   useEffect(() => {
     if (!playing) return
     const period = 1000 / 60
-    let frame = 0,
+    let frame = 0, last = 0,
       next = 0
     const tick = (t: number) => {
       const el = audio.current!
@@ -226,7 +241,11 @@ export default function RocciaPlayer({
         // Paint directly from the audio clock between whole seconds.
         if (Math.floor(at) !== Math.floor(cursor.current)) setTime(at)
         cursor.current = at
-        energy.current = pulseAt(index, at)
+        const pulse = pulseAt(index, at)
+        pulse.motion = movement(index, pulse, energy.current.motion ?? neutral,
+          last ? Math.min(0.06, (t - last) / 1000) : 1 / 60)
+        last = t
+        energy.current = pulse
         if (mini.current) mini.current.style.setProperty('--progress', String(at / length))
         else repaint.current()
         invalidate()
@@ -238,8 +257,7 @@ export default function RocciaPlayer({
     frame = requestAnimationFrame(tick)
     return () => {
       cancelAnimationFrame(frame)
-      energy.current = rest()
-      invalidate()
+      // Freeze at the current pose while paused or buffering the next mix.
       ring.current?.style.removeProperty('--level')
     }
   }, [playing, index, energy])
